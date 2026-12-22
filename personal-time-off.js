@@ -6,7 +6,7 @@
  const day=d=>Date.parse(d+'T12:00:00Z')/86400000;
  const people=state=>state.guardians.map(p=>({...p,key:'guardian:'+p.id,category:'Tutor / responsable'}));
  const person=(state,key)=>people(state).find(p=>p.key===key);
- const defaults={holiday:'#d32f2f',vacation:'#168948'};
+ const defaults={holiday:'#d32f2f',vacation:'#168948',other:'#8e55aa'};
  const validColor=c=>typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c);
  const color=(state,key,kind)=>{const c=get(state,key)[kind+'Color'];return validColor(c)?c:defaults[kind];};
  const get=(state,key)=>state.personTimeOff?.[key]??{holidays:[],vacations:[]};
@@ -19,7 +19,7 @@
    if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Calendari personal incorrecte');
    const holidays=value.holidays??[],vacations=value.vacations??[];
    if(!Array.isArray(holidays)||holidays.length>5000||holidays.some(d=>!valid(d)))throw Error('Dies festius personals incorrectes');
-   if(!Array.isArray(vacations)||vacations.length>200)throw Error('Períodes de vacances personals incorrectes');
+   if(!Array.isArray(vacations)||vacations.length>10000)throw Error('Períodes de vacances personals incorrectes');
    const ids=new Set();
    const periods=vacations.map(p=>{
     if(!p||typeof p.id!=='string'||!p.id||p.id.length>100||ids.has(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.length>120||!valid(p.startDate)||!valid(p.endDate)||p.endDate<p.startDate)throw Error('Període de vacances personal incorrecte');
@@ -27,17 +27,18 @@
    }).sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.endDate.localeCompare(b.endDate));
    out[key]={holidays:[...new Set(holidays)].sort(),vacations:periods};
    if(value.workRotations!==undefined)out[key].workRotations=window.workSchedule.clean(value.workRotations);
-   for(const kind of ['holiday','vacation']){const field=kind+'Color';if(value[field]!==undefined){if(!validColor(value[field]))throw Error('Color de calendari personal incorrecte');out[key][field]=value[field];}}
+   if(value.years!==undefined){if(!window.personalYears)throw Error('No s’ha pogut carregar la gestió dels anys personals');out[key].years=window.personalYears.cleanYears(value.years);window.personalYears.validate(out[key]);}
+   for(const kind of ['holiday','vacation','other']){const field=kind+'Color';if(value[field]!==undefined){if(!validColor(value[field]))throw Error('Color de calendari personal incorrecte');out[key][field]=value[field];}}
   }
   return out;
  }
  function cleanPreferences(raw,children,guardians,data){
   const known=new Set(people({children,guardians}).map(p=>p.key));
   const selected=raw.visibleTimeOffPeople===undefined?Object.keys(data):raw.visibleTimeOffPeople;
-  if(!Array.isArray(selected)||['showPersonalHolidays','showPersonalVacations','showWorkSchedules'].some(k=>raw[k]!==undefined&&typeof raw[k]!=='boolean'))throw Error('Filtres de calendaris personals incorrectes');
-  return {mePerson:known.has(raw.mePerson)?raw.mePerson:'',visibleTimeOffPeople:[...new Set(selected.filter(k=>known.has(k)))],showPersonalHolidays:raw.showPersonalHolidays??true,showPersonalVacations:raw.showPersonalVacations??true,showWorkSchedules:raw.showWorkSchedules??true};
+  if(!Array.isArray(selected)||['showPersonalHolidays','showPersonalVacations','showPersonalOthers','showWorkSchedules'].some(k=>raw[k]!==undefined&&typeof raw[k]!=='boolean'))throw Error('Filtres de calendaris personals incorrectes');
+  return {...(raw.showPersonalOthers===undefined?{}:{showPersonalOthers:raw.showPersonalOthers}),mePerson:known.has(raw.mePerson)?raw.mePerson:'',visibleTimeOffPeople:[...new Set(selected.filter(k=>known.has(k)))],showPersonalHolidays:raw.showPersonalHolidays??true,showPersonalVacations:raw.showPersonalVacations??true,showWorkSchedules:raw.showWorkSchedules??true};
  }
- function hasData(state,key){const data=get(state,key);return Boolean(data.holidays.length||data.vacations.length||data.workRotations?.length);}
+ function hasData(state,key){const data=get(state,key);return Boolean(data.holidays.length||data.vacations.length||data.workRotations?.length||data.years?.some(y=>y.others.length));}
  function firstSave(state,key){
   state.personTimeOff??={};state.preferences.visibleTimeOffPeople??=[];
   if(!Object.hasOwn(state.personTimeOff,key)&&!state.preferences.visibleTimeOffPeople.includes(key))state.preferences.visibleTimeOffPeople.push(key);
@@ -48,7 +49,7 @@
   firstSave(state,key);state.personTimeOff[key]={...get(state,key),holidays:[...new Set(dates)].sort()};return '';
  }
  function setColor(state,key,kind,value){
-  if(!person(state,key)||!['holiday','vacation'].includes(kind)||!validColor(value))return false;
+  if(!person(state,key)||!['holiday','vacation','other'].includes(kind)||!validColor(value))return false;
   firstSave(state,key);state.personTimeOff[key]={...get(state,key),[kind+'Color']:value};return true;
  }
  function saveVacation(state,key,id,fields,newId){
@@ -60,7 +61,9 @@
   if(id&&!old)return 'Aquest període ja no existeix';
   if(!old&&current.vacations.length>=200)return 'No es poden afegir més de 200 períodes per persona';
   const item={id:old?.id??newId(),name,startDate,endDate};
-  firstSave(state,key);state.personTimeOff[key]={...current,vacations:[...current.vacations.filter(p=>p.id!==id),item].sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.endDate.localeCompare(b.endDate))};return '';
+  const next={...current,vacations:[...current.vacations.filter(p=>p.id!==id),item].sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.endDate.localeCompare(b.endDate))};
+  try{window.personalYears?.validate(next);}catch(error){return error.message;}
+  firstSave(state,key);state.personTimeOff[key]=next;return '';
  }
  function deleteVacation(state,key,id){
   const current=state.personTimeOff?.[key];if(!current||!current.vacations.some(p=>p.id===id))return false;
@@ -72,10 +75,10 @@
   if(state.preferences.visibleTimeOffPeople)state.preferences.visibleTimeOffPeople=state.preferences.visibleTimeOffPeople.filter(k=>k!==key);
  }
  function setMe(state,key){if(!person(state,key))return false;state.preferences.mePerson=state.preferences.mePerson===key?'':key;return true;}
- function showAll(state){state.preferences.showWorkSchedules=true;state.preferences.showPersonalHolidays=true;state.preferences.showPersonalVacations=true;state.preferences.visibleTimeOffPeople=people(state).filter(p=>hasData(state,p.key)).map(p=>p.key);}
+ function showAll(state){state.preferences.showWorkSchedules=true;state.preferences.showPersonalHolidays=true;state.preferences.showPersonalVacations=true;state.preferences.showPersonalOthers=true;state.preferences.visibleTimeOffPeople=people(state).filter(p=>hasData(state,p.key)).map(p=>p.key);}
  function filtered(state){
   const keys=people(state).filter(p=>hasData(state,p.key)).map(p=>p.key),prefs=state.preferences;
-  return keys.length>0&&(prefs.showPersonalHolidays===false||prefs.showPersonalVacations===false||prefs.showWorkSchedules===false||keys.some(k=>!(prefs.visibleTimeOffPeople??keys).includes(k)));
+  return keys.length>0&&(prefs.showPersonalHolidays===false||prefs.showPersonalVacations===false||prefs.showPersonalOthers===false||prefs.showWorkSchedules===false||keys.some(k=>!(prefs.visibleTimeOffPeople??keys).includes(k)));
  }
  function mergeRanges(raw){
   const sorted=raw.map(p=>({startDate:p.startDate,endDate:p.endDate})).sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.endDate.localeCompare(b.endDate)),out=[];
@@ -92,6 +95,11 @@
     const holidays=new Set(data.holidays),ranges=clip(mergeRanges(data.vacations));
     const eligible=date=>!holidays.has(date)&&window.workSchedule.scheduledSlots(state,p.key,date).length>0;
     if(ranges.length)out.push({key:p.key,name:p.name,kind:'vacation',color:color(state,p.key,'vacation'),ranges,eligible});
+   }
+   const others=window.personalYears?.otherDates(state,p.key)??[];
+   if(prefs.showPersonalOthers!==false&&others.length){
+    const ranges=clip(mergeRanges(others.map(date=>({startDate:date,endDate:date}))));
+    if(ranges.length)out.push({key:p.key,name:p.name,kind:'other',color:color(state,p.key,'other'),ranges});
    }
   }
   return out;
@@ -159,7 +167,7 @@
    const aboveLeft=weekday>0&&n-8>=start&&n-8<=end,belowRight=weekday<6&&n+8>=start&&n+8<=end;
    items.push({...frame,top,bottom,left,right,concaveTL:!top&&!left&&!aboveLeft,concaveBR:!bottom&&!right&&!belowRight});
   }
-  const label=[...new Set(items.map(p=>p.kind==='holy-week'?p.name:(p.kind==='holiday'?'Festiu de ':'Vacances de ')+p.name))].join('. ');
+  const label=[...new Set(items.map(p=>p.kind==='holy-week'?p.name:({holiday:'Festiu de ',vacation:'Vacances de ',other:'Altres absències de '})[p.kind]+p.name))].join('. ');
   return {items,label,html:items.map((p,index)=>{
    const edges=['top','right','bottom','left'].filter(edge=>p[edge]).map(edge=>'pto-'+edge).join(' ');
    const style=`--pto-color:${p.color};--pto-layer:${p.layer}`;
@@ -170,14 +178,15 @@
  }
  function filterMarkup(state){
   const prefs=state.preferences,available=people(state).filter(p=>hasData(state,p.key)),selected=prefs.visibleTimeOffPeople??available.map(p=>p.key);
-  return `<div class="sheet-section-label">Horari laboral</div><p class="settings-note">Festius i vacances a Any i Mes; franges de feina a Dia i Setmana.</p>${[['holiday','Festius personals','showPersonalHolidays'],['vacation','Vacances personals','showPersonalVacations'],['work','Franges de feina','showWorkSchedules']].map(([kind,label,flag])=>`<button class="option ${prefs[flag]!==false?'selected':''}" data-action="person-off-type" data-kind="${kind}" aria-pressed="${prefs[flag]!==false}"><span class="option-left">${label}</span>${prefs[flag]!==false?'✓':'Ocult'}</button>`).join('')}
+  return `<div class="sheet-section-label">Horari laboral</div><p class="settings-note">Festius, vacances i altres absències a Any i Mes. Franges de feina a Setmana.</p>${[['holiday','Festius personals','showPersonalHolidays'],['vacation','Vacances personals','showPersonalVacations'],['other','Altres absències','showPersonalOthers'],['work','Franges de feina','showWorkSchedules']].map(([kind,label,flag])=>`<button class="option ${prefs[flag]!==false?'selected':''}" data-action="person-off-type" data-kind="${kind}" aria-pressed="${prefs[flag]!==false}"><span class="option-left">${label}</span>${prefs[flag]!==false?'✓':'Ocult'}</button>`).join('')}
    ${available.length?`<p class="settings-note">Persones que vols veure:</p>${available.map(p=>`<button class="option ${selected.includes(p.key)?'selected':''}" data-action="person-off-filter" data-person="${esc(p.key)}" aria-pressed="${selected.includes(p.key)}"><span>${esc(p.name)}${prefs.mePerson===p.key?' · Jo':''}<small class="person-category">${p.category}</small><span class="personal-person-colors"><span class="personal-legend" style="border-color:${color(state,p.key,'holiday')}" title="Festius"></span><span class="personal-legend" style="border-color:${color(state,p.key,'vacation')}" title="Vacances"></span></span></span>${selected.includes(p.key)?'✓':'Ocult'}</button>`).join('')}`:'<p class="settings-note">Configura l’horari laboral des de Persones.</p>'}`;
  }
  function legendMarkup(state){
-  return visibleEntries(state).map(p=>`<span class="legend-entry"><span class="personal-legend" style="border-color:${p.color}"></span>${p.kind==='holiday'?'Festius personals':'Vacances personals'} · ${esc(p.name)}</span>`).join('');
+  return visibleEntries(state).map(p=>`<span class="legend-entry"><span class="personal-legend" style="border-color:${p.color}"></span>${({holiday:'Festius personals',vacation:'Vacances personals',other:'Altres absències'})[p.kind]} · ${esc(p.name)}</span>`).join('');
  }
  const heading=(title,subtitle)=>`<div class="sheet-heading"><div><h2 class="sheet-title">${esc(title)}</h2><p class="sheet-subtitle">${esc(subtitle)}</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">×</button></div>`;
  function sections(state,key){
+  if(window.personalYears)return window.personalYears.sections(state,key);
   const p=person(state,key);if(!p)return '';const data=get(state,key);
   const colorInput=(kind,label)=>`<input class="color-input" type="color" value="${color(state,key,kind)}" data-action="person-off-color" data-person="${esc(key)}" data-kind="${kind}" aria-label="${label} de ${esc(p.name)}">`;
   return (window.workSchedule?window.workSchedule.listMarkup(state,key):'')+`<div class="school-period"><div class="panel-header"><div class="personal-section-title">${colorInput('holiday','Color dels festius')}<strong>Festius (${data.holidays.length})</strong></div><button type="button" class="secondary-btn" data-action="person-holidays" data-person="${esc(key)}">Tria dies</button></div><div class="school-day-list">${data.holidays.map(d=>`<span class="school-day-pill personal-holiday-pill">${fmt(d)}<button type="button" data-action="person-holiday-delete" data-person="${esc(key)}" data-date="${d}" aria-label="Suprimeix el festiu del ${d}">×</button></span>`).join('')||'<p class="settings-note">Encara no hi ha festius.</p>'}</div></div>

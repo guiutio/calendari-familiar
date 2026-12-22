@@ -1,7 +1,7 @@
 /* Filtres persistents d’Any, Mes i Setmana. La resta de preferències són comunes. */
 (()=>{
  const views=['year','month','week'];
- const flags={showExtracurriculars:true,showHolyWeek:false,showWorkSchedules:true,showPersonalHolidays:true,showPersonalVacations:true};
+ const flags={showExtracurriculars:true,showHolyWeek:false,showWorkSchedules:true,showPersonalHolidays:true,showPersonalVacations:true,showPersonalOthers:true};
  const fields=['visibleChildren','visibleGuardians','visibleSchools','visibleBands','visibleTimeOffPeople',...Object.keys(flags)];
  const active=new WeakMap();
  const copy=value=>JSON.parse(JSON.stringify(value));

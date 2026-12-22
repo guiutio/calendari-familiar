@@ -19,11 +19,11 @@ test('migra els filtres existents a tres còpies independents, sense tocar ident
 });
 test('cada vista conserva tots els filtres, inclosa la selecció buida i els calendaris personals',()=>{
  const s=setup();s.api.sync(s.state,'month');
- Object.assign(s.state.preferences,{visibleChildren:['a'],visibleGuardians:[],visibleSchools:[],visibleTimeOffPeople:[],visibleBands:[],showHolyWeek:true,showExtracurriculars:false,showWorkSchedules:false,showPersonalHolidays:false,showPersonalVacations:false});
+ Object.assign(s.state.preferences,{visibleChildren:['a'],visibleGuardians:[],visibleSchools:[],visibleTimeOffPeople:[],visibleBands:[],showHolyWeek:true,showExtracurriculars:false,showWorkSchedules:false,showPersonalHolidays:false,showPersonalVacations:false,showPersonalOthers:true});
  s.api.sync(s.state,'year');assert.deepEqual(plain(s.state.preferences.visibleChildren),['a','b']);assert.equal(s.state.preferences.showHolyWeek,false);
  s.state.preferences.visibleChildren=['b'];s.api.sync(s.state,'week');assert.deepEqual(plain(s.state.preferences.visibleChildren),['a','b']);
  s.state.preferences.visibleSchools=[];s.api.sync(s.state,'month');
- assert.deepEqual(plain(s.state.preferences.filterViews.month),{visibleChildren:['a'],visibleGuardians:[],visibleSchools:[],visibleBands:[],visibleTimeOffPeople:[],showExtracurriculars:false,showHolyWeek:true,showWorkSchedules:false,showPersonalHolidays:false,showPersonalVacations:false});
+ assert.deepEqual(plain(s.state.preferences.filterViews.month),{visibleChildren:['a'],visibleGuardians:[],visibleSchools:[],visibleBands:[],visibleTimeOffPeople:[],showExtracurriculars:false,showHolyWeek:true,showWorkSchedules:false,showPersonalHolidays:false,showPersonalVacations:false,showPersonalOthers:true});
  assert.deepEqual(plain(s.state.preferences.visibleChildren),['a']);s.api.sync(s.state,'year');assert.deepEqual(plain(s.state.preferences.visibleChildren),['b']);s.api.sync(s.state,'week');assert.deepEqual(plain(s.state.preferences.visibleSchools),[]);
 });
 test('desar i reobrir conserva els tres perfils amb IndexedDB i localStorage',async()=>{

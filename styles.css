@@ -1255,3 +1255,9 @@ input::-webkit-datetime-edit {min-width:0;max-width:100%;padding:0;}
 
 /* Una franja comuna conserva les subcolumnes dels fills i només envaeix les que li corresponen. */
 .day-time-column > .day-shared-block {width:calc((100% + 1px) * var(--shared-span) - var(--event-indent,0px) - 6px);}
+
+.personal-year-budget {padding:12px;border-radius:10px;background:var(--surface-secondary);margin:12px 0;}
+.personal-year-budget p {margin:6px 0 0;}
+.personal-year-colors {display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;}
+.personal-year-color {display:flex;align-items:center;gap:7px;}
+.person-vacation-comment {white-space:pre-wrap;overflow-wrap:anywhere;}

@@ -69,7 +69,7 @@ function inReducedWindow(sessions, window) {
     return sessions.every(a => a.startTime >= window.startTime && a.endTime <= window.endTime);
 }
 const $app = document.getElementById('app');
-const APP_VERSION = '0.28.0';
+const APP_VERSION = '0.29.0';
 const TIMELINE_ZOOM_LEVELS = [25, 50, 75, 100, 125, 150];
 const FONT_SIZE_OPTIONS = ['normal', 'large', 'xlarge'];
 const FONT_SIZE_LABELS = { normal: 'Normal', large: 'Gran', xlarge: 'Molt gran' };
@@ -128,7 +128,7 @@ function emptyState() {
     return {
         version: 2, children: [], guardians: [], personTimeOff: {},
         dateEdits: {}, overrides: {}, bandOverrides: {}, daySlots: {}, schools: [], extracurricularCourses: [], nightDateTimes: {}, extraRotations: [], extraExceptions: {},
-        preferences: { showExtracurriculars: true, showHolyWeek: false, showWorkSchedules: true, mePerson: '', visibleTimeOffPeople: [], showPersonalHolidays: true, showPersonalVacations: true, visibleChildren: [], visibleGuardians: [], visibleSchools: [], visibleBands: [...BANDS], theme: 'auto', fontSize: 'normal', timelineZoom: 50, timelineZooms: { day: 50, week: 50 } }
+        preferences: { showPersonalOthers: true, showExtracurriculars: true, showHolyWeek: false, showWorkSchedules: true, mePerson: '', visibleTimeOffPeople: [], showPersonalHolidays: true, showPersonalVacations: true, visibleChildren: [], visibleGuardians: [], visibleSchools: [], visibleBands: [...BANDS], theme: 'auto', fontSize: 'normal', timelineZoom: 50, timelineZooms: { day: 50, week: 50 } }
     };
 }
 const SCHOOL_PALETTE = ['#74c6a3', '#f0be75', '#afa4e6', '#7bbcc9', '#d3a1cd', '#bbc773', '#d4a68f', '#87b8e1'];
@@ -1385,6 +1385,18 @@ function sheetMarkup() {
     else if (sheet?.type === 'personWork') {
         contents = workSchedule.form(state, sheet.personKey, sheet.draft);
     }
+    else if (sheet?.type === 'personYear') {
+        contents = window.personalYears.yearPage(state, sheet.personKey, sheet.year);
+    }
+    else if (sheet?.type === 'personYearForm') {
+        contents = window.personalYears.yearForm(state, sheet.personKey, sheet.year, localDate(new Date()));
+    }
+    else if (sheet?.type === 'personVacationComment') {
+        contents = window.personalYears.commentForm(state, sheet.personKey, sheet.year, sheet.date);
+    }
+    else if (sheet?.type === 'personDays') {
+        contents = window.personalYears.picker(state, sheet);
+    }
     else if (sheet?.type === 'personHolidays') {
         contents = personalTimeOff.holidayPicker(state, sheet);
     }
@@ -1471,7 +1483,7 @@ function sheetMarkup() {
     else if (sheet && ['schoolForm', 'yearForm', 'groupForm', 'schoolDayForm', 'schoolVacationForm', 'reducedWindowForm', 'ordinaryWindowForm', 'scheduleForm'].includes(sheet.type)) {
         contents = schoolFormMarkup();
     }
-    return `<div class="overlay" data-action="close-backdrop"><section class="sheet ${sheet?.type === 'day' ? 'month-day-sheet' : sheet?.type.startsWith('person') ? 'personal-sheet' : ''}" data-sheet-key="${escapeHtml(sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet))}" role="dialog" aria-modal="true" aria-label="${sheet?.type === 'filters' ? 'Filtres' : sheet?.type === 'zoom' ? 'Zoom' : sheet?.type === 'legend' ? 'Llegenda' : sheet?.type === 'dayEdit' ? 'Edita el dia' : sheet?.type === 'personDetails' ? 'Dades de la persona' : sheet?.type.startsWith('person') ? 'Horari laboral' : 'Detall del calendari'}"><div class="sheet-handle"></div>${contents}</section></div>`;
+    return `<div class="overlay" data-action="close-backdrop"><section class="sheet ${sheet?.type === 'day' ? 'month-day-sheet' : sheet?.type.startsWith('person') ? 'personal-sheet' : ''}" data-sheet-key="${escapeHtml(sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'personDays' ? JSON.stringify([sheet.type, sheet.personKey, sheet.year, sheet.kind]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet))}" role="dialog" aria-modal="true" aria-label="${sheet?.type === 'filters' ? 'Filtres' : sheet?.type === 'zoom' ? 'Zoom' : sheet?.type === 'legend' ? 'Llegenda' : sheet?.type === 'dayEdit' ? 'Edita el dia' : sheet?.type === 'personDetails' ? 'Dades de la persona' : sheet?.type.startsWith('person') ? 'Horari laboral' : 'Detall del calendari'}"><div class="sheet-handle"></div>${contents}</section></div>`;
 }
 function filterOption(id, name, selected, kind, color) {
     const symbol = kind === 'child' ? 'person' : kind === 'school' ? 'school' : 'home';
@@ -1691,9 +1703,9 @@ function render() {
     const minuteAtCenter = keepTimeline && previousMain && oldScale > 0
         ? Math.max(0, Math.min(1440, (previousMain.scrollTop + previousMain.clientHeight / 2 - oldTimelineOffset) / oldScale)) : NaN;
     const previousSheet = $app.querySelector('.sheet');
-    const sheetKey = sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet);
+    const sheetKey = sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'personDays' ? JSON.stringify([sheet.type, sheet.personKey, sheet.year, sheet.kind]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet);
     const sheetScroll = previousSheet?.dataset.sheetKey === sheetKey ? previousSheet.scrollTop : 0;
-    const pickerFocus = sheet && (sheet.type === 'schoolDayForm' || sheet.type === 'personHolidays') ? document.activeElement?.closest('.school-date-picker button') : null;
+    const pickerFocus = sheet && (sheet.type === 'schoolDayForm' || sheet.type === 'personHolidays' || sheet.type === 'personDays') ? document.activeElement?.closest('.school-date-picker button') : null;
     const pickerFocusKey = pickerFocus?.dataset.date ? `[data-action="${pickerFocus.dataset.action}"][data-date="${pickerFocus.dataset.date}"]` : pickerFocus?.dataset.step ? `[data-action="${pickerFocus.dataset.action}"][data-step="${pickerFocus.dataset.step}"]` : '';
     $app.innerHTML = layout(tab === 'calendar' ? calendarPage() : tab === 'rotation' ? rotationPage() : tab === 'schools' ? schoolsPage() : tab === 'people' ? peoplePage() : tab === 'extracurricular' ? extracurricular.page(state, extracurricularNav) : tab === 'general' ? generalSettingsPage() : settingsPage());
     const main = $app.querySelector('.main-area');
@@ -1889,6 +1901,24 @@ function clickAction(button) {
         return;
     }
     const action = button.dataset.action;
+    if (action?.startsWith('person-year-') || action?.startsWith('person-days-')) {
+        const result = window.personalYears?.click(state, sheet, button.dataset, localDate(new Date()), newId, confirm);
+        if (!result)
+            return;
+        if (result.error) {
+            notify(result.error);
+            return;
+        }
+        if (result.sheet)
+            sheet = result.sheet;
+        if (result.changed)
+            update();
+        else
+            render();
+        if (result.message)
+            notify(result.message);
+        return;
+    }
     if (action?.startsWith('ec-')) {
         const result = extracurricular.click(state, extracurricularNav, button.dataset, confirm);
         if (!result)
@@ -2052,9 +2082,9 @@ function clickAction(button) {
         }
         case 'person-off-type': {
             const kind = button.dataset.kind;
-            if (kind !== 'holiday' && kind !== 'vacation' && kind !== 'work')
+            if (kind !== 'holiday' && kind !== 'vacation' && kind !== 'other' && kind !== 'work')
                 break;
-            const flag = kind === 'holiday' ? 'showPersonalHolidays' : kind === 'vacation' ? 'showPersonalVacations' : 'showWorkSchedules';
+            const flag = kind === 'holiday' ? 'showPersonalHolidays' : kind === 'vacation' ? 'showPersonalVacations' : kind === 'other' ? 'showPersonalOthers' : 'showWorkSchedules';
             state.preferences[flag] = state.preferences[flag] === false;
             update();
             break;
@@ -2821,6 +2851,34 @@ document.addEventListener('submit', event => {
         sheet = { type: 'personDetails', personKey: key };
         update();
         notify('Rotació de feina desada');
+        return;
+    }
+    if (form.dataset.personVacationCommentForm) {
+        event.preventDefault();
+        if (sheet?.type !== 'personVacationComment')
+            return;
+        const { personKey, year, date } = sheet, comment = String(new FormData(form).get('comment') ?? '');
+        const error = window.personalYears.saveComment(state, personKey, year, date, comment);
+        if (error) {
+            notify(error);
+            return;
+        }
+        sheet = { type: 'personYear', personKey, year };
+        update();
+        notify(comment.trim() ? 'Comentari desat' : 'Comentari esborrat');
+        return;
+    }
+    if (form.dataset.personYearForm) {
+        event.preventDefault();
+        const key = form.dataset.person ?? '', original = form.dataset.year === undefined ? undefined : Number(form.dataset.year), values = new FormData(form);
+        const error = window.personalYears.saveYear(state, key, original, values);
+        if (error) {
+            notify(error);
+            return;
+        }
+        sheet = { type: 'personYear', personKey: key, year: Number(values.get('year')) };
+        update();
+        notify('Any desat');
         return;
     }
     if (form.dataset.personVacationForm) {
