@@ -131,17 +131,14 @@
  }
  function agenda(state,dates){
   if(state.preferences.showWorkSchedules===false)return '';
+  const key=state.preferences.mePerson,me=owner(state,key);
   const selected=state.preferences.visibleTimeOffPeople??Object.keys(state.personTimeOff??{});
-  const people=state.guardians.filter(p=>selected.includes('guardian:'+p.id)&&rotations(state,'guardian:'+p.id).length);
-  if(!people.length)return '';
+  if(!me||!selected.includes(key)||!rotations(state,key).length)return '';
   const rows=dates.filter(validDate).map(d=>{
-   const entries=people.map(p=>{
-    const key='guardian:'+p.id,items=slots(state,key,d),off=absence(state,key,d);
-    if(!items.length&&!off&&dates.length>1)return '';
-    const summary=off?esc(off):items.length?items.map(s=>`${s.startTime}–${s.endTime} <span class="work-slot-name">${esc(s.rotationName)}</span>`).join(' · '):'Sense feina programada';
-    return `<div class="work-agenda-person"><button type="button" class="work-person-link" data-action="person-time-off" data-person="${esc(key)}">${esc(p.name)}${state.preferences.mePerson===key?' · Jo':''}</button><span>${summary}</span></div>`;
-   }).join('');
-   return entries?`<div class="work-agenda-day"><h3>${weekdays[weekday(d)]} ${fmt(d)}</h3>${entries}</div>`:'';
+   const items=slots(state,key,d),off=absence(state,key,d);
+   if(!items.length&&!off&&dates.length>1)return '';
+   const summary=off?esc(off):items.length?items.map(s=>`${s.startTime}–${s.endTime} <span class="work-slot-name">${esc(s.rotationName)}</span>`).join(' · '):'Sense feina programada';
+   return `<div class="work-agenda-day"><h3>${weekdays[weekday(d)]} ${fmt(d)}</h3><div class="work-agenda-person"><button type="button" class="work-person-link" data-action="person-time-off" data-person="${esc(key)}">${esc(me.name)} · Jo</button><span>${summary}</span></div></div>`;
   }).join('');
   return `<section class="work-agenda" aria-label="Horari laboral"><h2 class="section-title">Horari laboral</h2>${rows||'<p class="settings-note">Sense feina programada aquests dies.</p>'}</section>`;
  }

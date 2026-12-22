@@ -76,9 +76,9 @@
  }
  function setMe(state,key){if(!person(state,key))return false;state.preferences.mePerson=state.preferences.mePerson===key?'':key;return true;}
  function showAll(state){state.preferences.showWorkSchedules=true;state.preferences.showPersonalHolidays=true;state.preferences.showPersonalVacations=true;state.preferences.showPersonalOthers=true;state.preferences.visibleTimeOffPeople=people(state).filter(p=>hasData(state,p.key)).map(p=>p.key);}
- function filtered(state,mine=false){
-  const prefs=state.preferences,keys=people(state).filter(p=>(!mine||p.key===prefs.mePerson)&&hasData(state,p.key)).map(p=>p.key);
-  return keys.length>0&&(prefs.showPersonalHolidays===false||prefs.showPersonalVacations===false||prefs.showPersonalOthers===false||(!mine&&prefs.showWorkSchedules===false)||keys.some(k=>!(prefs.visibleTimeOffPeople??keys).includes(k)));
+ function filtered(state,includeWork=true){
+  const prefs=state.preferences,key=prefs.mePerson;
+  return Boolean(person(state,key)&&hasData(state,key)&&((includeWork?prefs.showWorkSchedules===false:prefs.showPersonalHolidays===false||prefs.showPersonalVacations===false||prefs.showPersonalOthers===false)||!(prefs.visibleTimeOffPeople??[key]).includes(key)));
  }
  function mergeRanges(raw){
   const sorted=raw.map(p=>({startDate:p.startDate,endDate:p.endDate})).sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.endDate.localeCompare(b.endDate)),out=[];
@@ -178,10 +178,12 @@
    return `${fill}<span class="personal-outline ${p.kind} ${edges}" style="${style}" ${source} data-outline-layer="${p.layer}" aria-hidden="true"></span>${p.concaveTL?`<span class="personal-corner pto-concave-tl" style="${style}" aria-hidden="true"></span>`:''}${p.concaveBR?`<span class="personal-corner pto-concave-br" style="${style}" aria-hidden="true"></span>`:''}`;
   }).join('')};
  }
- function filterMarkup(state,mine=false){
-  const prefs=state.preferences,available=people(state).filter(p=>(!mine||p.key===prefs.mePerson)&&hasData(state,p.key)),selected=prefs.visibleTimeOffPeople??available.map(p=>p.key);
-  return `<div class="sheet-section-label">Horari laboral</div><p class="settings-note">Festius, vacances i altres absències a Any i Mes. Franges de feina a Setmana.</p>${[['holiday','Festius personals','showPersonalHolidays'],['vacation','Vacances personals','showPersonalVacations'],['other','Altres absències','showPersonalOthers'],['work','Franges de feina','showWorkSchedules']].filter(([kind])=>!mine||kind!=='work').map(([kind,label,flag])=>`<button class="option ${prefs[flag]!==false?'selected':''}" data-action="person-off-type" data-kind="${kind}" aria-pressed="${prefs[flag]!==false}"><span class="option-left">${label}</span>${prefs[flag]!==false?'✓':'Ocult'}</button>`).join('')}
-   ${available.length?`<p class="settings-note">Persones que vols veure:</p>${available.map(p=>`<button class="option ${selected.includes(p.key)?'selected':''}" data-action="person-off-filter" data-person="${esc(p.key)}" aria-pressed="${selected.includes(p.key)}"><span>${esc(p.name)}${prefs.mePerson===p.key?' · Jo':''}<small class="person-category">${p.category}</small><span class="personal-person-colors"><span class="personal-legend" style="border-color:${color(state,p.key,'holiday')}" title="Festius"></span><span class="personal-legend" style="border-color:${color(state,p.key,'vacation')}" title="Vacances"></span></span></span>${selected.includes(p.key)?'✓':'Ocult'}</button>`).join('')}`:'<p class="settings-note">Configura l’horari laboral des de Persones.</p>'}`;
+ function filterMarkup(state,includeWork=true){
+  const prefs=state.preferences,me=person(state,prefs.mePerson);
+  const selected=me&&hasData(state,me.key)&&(prefs.visibleTimeOffPeople??[me.key]).includes(me.key);
+  const flags=includeWork?[['work','Franges de feina','showWorkSchedules']]:[['holiday','Festius personals','showPersonalHolidays'],['vacation','Vacances personals','showPersonalVacations'],['other','Altres absències','showPersonalOthers']];
+  return `<div class="sheet-section-label">${includeWork?'Horari laboral':'Calendari personal'}</div>${flags.map(([kind,label,flag])=>`<button class="option ${prefs[flag]!==false?'selected':''}" data-action="person-off-type" data-kind="${kind}" aria-pressed="${prefs[flag]!==false}"><span class="option-left">${label}</span>${prefs[flag]!==false?'✓':'Ocult'}</button>`).join('')}
+   ${me&&hasData(state,me.key)?`<button class="option ${selected?'selected':''}" data-action="person-off-filter" data-person="${esc(me.key)}" aria-pressed="${Boolean(selected)}"><span>${esc(me.name)} · Jo</span>${selected?'✓':'Ocult'}</button>`:'<p class="settings-note">Configura el teu perfil a Persones → Jo.</p>'}`;
  }
  function legendMarkup(state,scope){
   return visibleEntries(state,undefined,undefined,scope).map(p=>`<span class="legend-entry"><span class="personal-legend" style="border-color:${p.color}"></span>${({holiday:'Festius personals',vacation:'Vacances personals',other:'Altres absències'})[p.kind]} · ${esc(p.name)}</span>`).join('');

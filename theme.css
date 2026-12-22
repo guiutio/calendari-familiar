@@ -78,7 +78,7 @@
 
 :root[data-theme] :is(.btn-icon,.filter-button,.soft-btn,.secondary-btn,.week-fill-btn,.sheet-close,.option,.day-member,.guardian-choice,.school-child-choice,.school-schedule-target,.school-schedule-edit,.timeline-zoom-button,.month-day-slot-row,.rotation-cell,.extra-day-toggle,.rotation-tutor-choice,.school-date-cell,.work-week-tabs button,.theme-choice) {background:var(--control-background);color:var(--text-primary);border-color:var(--separator);}
 :root[data-theme] .calendar-nav .btn-icon {background:var(--control-background);color:var(--text-primary);border-color:var(--separator);}
-:root[data-theme] :is(.option.selected,.guardian-choice.is-selected,.school-child-choice.selected,.school-schedule-target.active,.extra-day-toggle:not(.inactive),.work-week-tabs .selected,.person-me.selected,.theme-choice.is-selected,.rotation-tutor-choice:has(.rotation-guardian-radio:checked)) {background:var(--selection-background);color:var(--accent);border-color:var(--accent);}
+:root[data-theme] :is(.option.selected,.guardian-choice.is-selected,.school-child-choice.selected,.school-schedule-target.active,.extra-day-toggle:not(.inactive),.work-week-tabs .selected,.theme-choice.is-selected,.rotation-tutor-choice:has(.rotation-guardian-radio:checked)) {background:var(--selection-background);color:var(--accent);border-color:var(--accent);}
 :root[data-theme] .theme-choice.is-selected {box-shadow:0 0 0 1px var(--accent);}
 :root[data-theme] .nav-button {color:var(--text-secondary);}
 :root[data-theme] .nav-button.active {background:var(--selection-background);color:var(--accent);}

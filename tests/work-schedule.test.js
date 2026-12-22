@@ -133,6 +133,10 @@ test('les còpies de seguretat conserven patrons i colors i rebutgen patrons inc
 test('el diàleg de Dia mostra el resultat laboral amb filtres i les graelles queden lliures',()=>{
  const s=setup(),d=s.draft();d.days[0]=[s.shift('09:00','13:00'),s.shift('15:00','18:00')];assert.equal(s.save(d),'');
  let html=s.api.agenda(s.state,['2026-11-02']);assert.ok(html.includes('Horari laboral'));assert.ok(html.includes('09:00–13:00'));assert.ok(html.includes('15:00–18:00'));assert.ok(html.includes('Guiu · Jo'));
+ const other={...s.draft(),days:s.draft().days.map(()=>[s.shift('21:00','22:00')])};
+ assert.equal(s.save(other,'guardian:r'),'');
+ assert.doesNotMatch(s.api.agenda(s.state,['2026-11-02']),/Rebeca|21:00/);
+ assert.equal(s.api.slots(s.state,'guardian:r','2026-11-02').length,1);
  s.personal.setHolidays(s.state,s.key,['2026-11-09']);html=s.api.agenda(s.state,['2026-11-09']);assert.ok(html.includes('Festiu'));assert.ok(!html.includes('09:00–13:00'));
  s.click('person-off-type',{kind:'work'});assert.equal(s.api.agenda(s.state,['2026-11-02']),'');assert.equal(s.api.slots(s.state,s.key,'2026-11-02').length,2);
  s.personal.showAll(s.state);s.click('person-off-filter');assert.equal(s.api.agenda(s.state,['2026-11-02']),'');

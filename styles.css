@@ -891,8 +891,6 @@ input::-webkit-datetime-edit {min-width:0;max-width:100%;padding:0;}
 
 /* Festius i vacances de persones: contorns independents de les franges horàries. */
 .person-record + .person-record {border-top:1px solid #e2e8ef;padding-top:14px;margin-top:18px;}
-.person-actions {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 14px;}
-.person-actions button {display:inline-flex;align-items:center;justify-content:center;gap:7px;}
 .people-list {list-style:none;margin:0;padding:0;}
 .person-list-row {display:flex;align-items:center;gap:8px;border-top:1px solid var(--separator);}
 .person-list-row:first-child {border-top:0;}
@@ -906,8 +904,6 @@ input::-webkit-datetime-edit {min-width:0;max-width:100%;padding:0;}
 .person-dragging {position:fixed;z-index:1500;margin:0;border:0;border-radius:12px;background:var(--surface);box-shadow:0 8px 28px #0003;opacity:.96;pointer-events:none;will-change:transform;}
 .person-dragging .person-drag-handle {cursor:grabbing;pointer-events:auto;}
 .person-drag-placeholder {border-radius:10px;background:var(--control-background);box-shadow:inset 0 0 0 1px var(--separator);}
-.person-me.selected {border:1px solid #6595c8;background:#e6f1ff;color:#264f7d;}
-.person-category {display:block;margin-top:3px;font-size:calc(10px * var(--font-scale,1));font-weight:500;opacity:.8;}
 .personal-sheet .panel-header,.personal-sheet .school-schedule-actions {flex-wrap:wrap;}
 .personal-holiday-pill {background:#fff0ee;color:#a52d2d;}
 .personal-holidays .school-date-cell.selected {background:#fff0ee;border-color:#d13939;color:#a52d2d;}
@@ -946,7 +942,6 @@ input::-webkit-datetime-edit {min-width:0;max-width:100%;padding:0;}
 :is(.personal-fill,.personal-outline).pto-bottom.pto-right {border-bottom-right-radius:var(--pto-radius);}
 .year-day {position:relative;--month-outline-width:1px;--pto-base-radius:4px;}
 .year-day-number,.day-top {position:relative;z-index:7;}
-.personal-person-colors {display:inline-flex;gap:5px;margin-top:5px;}
 .personal-holidays .school-date-cell.selected {border-color:var(--personal-holiday-color);box-shadow:inset 0 0 0 1px var(--personal-holiday-color);}
 :root[data-theme="dark"] .person-record + .person-record {border-color:#40536f;}
 :root[data-theme="dark"] .person-me.selected {background:#2d4f76;border-color:#8ab9ec;color:#e5f0ff;}
