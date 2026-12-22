@@ -160,8 +160,8 @@ test('configuració i vistes tenen botons útils fins i tot amb zero fills',()=>
   assert.match(ts,/data-action="tab" data-tab="people">Ves a Persones/);
   assert.match(ts,/class="calendar-empty-state"/);
   assert.match(ts,/!isValidDate\(date\)\|\|!state.children.length/);
-  assert.match(html,/app\.js\?v=0\.32\.0/);
-  assert.match(sw,/calendari-familiar-v0\.32\.0/);
+  assert.match(html,/app\.js\?v=0\.32\.1/);
+  assert.match(sw,/calendari-familiar-v0\.32\.1/);
 });
 
 test('el mes amb zero fills és visualment net i ofereix un botó per començar',()=>{
@@ -252,7 +252,7 @@ test('festius, vacances, identitat i filtres personals sobreviuen a exportar i r
  const key='guardian:'+context.state.guardians[0].id;
  assert.equal(context.personalTimeOff.setHolidays(context.state,key,['2026-11-02','2026-11-03']),'');
  assert.equal(context.personalTimeOff.saveVacation(context.state,key,'',new Map([['name','Nadal'],['startDate','2026-12-22'],['endDate','2027-01-07']]),()=> 'vacation'),'');
- context.personalTimeOff.setMe(context.state,key);context.state.preferences.showPersonalHolidays=false;
+ context.state.preferences.mePerson=key;context.state.preferences.showPersonalHolidays=false;
  context.personalTimeOff.setColor(context.state,key,'holiday','#be1234');context.personalTimeOff.setColor(context.state,key,'vacation','#3456ab');
  const work=context.workSchedule.draft(context.state,key,undefined,'2026-11-02');
  context.workSchedule.change(work,'weeks','2');work.days[0]=[{startTime:'09:00',endTime:'13:00'},{startTime:'15:00',endTime:'18:00'}];work.endDate='2027-06-30';

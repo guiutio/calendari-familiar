@@ -105,7 +105,7 @@ type Tab = 'extracurricular' | 'calendar' | 'rotation' | 'schools' | 'people' | 
 type Sheet = {type:'personalOwner';source:'calendar'|'settings'}|{type:'personalPaintDay';personKey:string;date:string}|{type:'personDayComment';personKey:string;year:number;kind:PersonalDayKind;date:string}|{type:'personYear';personKey:string;year:number;expandedKind?:PersonalDayKind}|{type:'personYearForm';personKey:string;year?:number}|{type:'personDays';personKey:string;year:number;kind:PersonalDayKind;month:string;dates:string[]}|{type:'sharedBlock';date:string;members:{childId:string;sourceId:string}[]}|{type:'dateBlock';date:string;childId:string;sourceId:string;origin?:'day'|'extracurricular'}|{type:'extracurricular';editor:ExtracurricularEditor}|{type:'rotationType'}|{type:'personDetails';personKey:string}|{type:'personWork';personKey:string;draft:WorkDraft}|{type:'personHolidays';personKey:string;month:string;dates:string[]}|{type:'personVacation';personKey:string;periodId?:string}|{ type:'filters' } | { type:'zoom' } | { type:'legend' } | { type:'dayEdit'; date:string } | { type:'day'; date:string } | {type:'daySlotForm';date:string;childId:string;slotId?:string} | {type:'bandEdit';date:string;childId:string;band:TimeBand;viewDate?:string} | {type:'extraCell';rotationId:string;childId:string;index:number} | {type:'extraWeek';rotationId:string;childId:string;week:number} | {type:'extraDate';rotationId:string;childId:string;date:string} | {type:'schoolForm';schoolId?:string} | {type:'yearForm';schoolId:string;yearId?:string} | {type:'groupForm';schoolId:string;yearId:string;groupId?:string} | {type:'schoolVacationForm';schoolId:string;yearId:string;vacationId?:string} | {type:'schoolDayForm';schoolId:string;yearId:string;kind:'holiday'|'reduced';month:string;dates:string[]} | {type:'reducedWindowForm';schoolId:string;yearId:string} | {type:'ordinaryWindowForm';schoolId:string;yearId:string} | {type:'scheduleForm';schoolId:string;yearId:string;groupId:string;childId?:string;sessionId?:string;mode?:ScheduleMode} | {type:'schoolActivity';date:string;childId:string;schoolId:string;sessionId:string} | null;
 
 const $app = document.getElementById('app')!;
-const APP_VERSION = '0.32.0';
+const APP_VERSION = '0.32.1';
 const TIMELINE_ZOOM_LEVELS:readonly number[]=[25,50,75,100,125,150];
 const FONT_SIZE_OPTIONS:readonly FontSize[]=['normal','large','xlarge'];
 const FONT_SIZE_LABELS:Record<FontSize,string>={normal:'Normal',large:'Gran',xlarge:'Molt gran'};
@@ -1159,7 +1159,7 @@ function personDetails(key:string):string {
     `<div class="school-form-fields"><div class="field"><label for="guardian-name-${id}">Nom</label><input id="guardian-name-${id}" type="text" maxlength="70" value="${escapeHtml(tutor!.name)}" data-action="guardian-name" data-guardian="${id}" /></div>
     <div class="field"><label for="guardian-color-${id}">Color al calendari</label><input id="guardian-color-${id}" type="color" value="${tutor!.color}" data-action="guardian-color" data-guardian="${id}" /></div></div>${me?`<h3 class="sheet-section-label">Horari laboral</h3>${personalTimeOff.sections(state,key)}`:''}`;
   return `<div class="sheet-heading"><div><h2 class="sheet-title">${escapeHtml(person.name)}</h2><p class="sheet-subtitle">${child?'Fill':me?'Jo':'Tutor o responsable'}</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close',17)}</button></div>
-    ${fields}<div class="action-row"><button type="button" class="primary-btn" data-action="close-sheet">Fet</button>${me?'<button type="button" class="soft-btn" data-action="personal-owner-open">Canvia el meu perfil</button>':''}<button type="button" class="danger-btn" data-action="${child?'delete-child':'delete-guardian'}" data-${child?'child':'guardian'}="${id}">${icon('trash',16)} Suprimeix ${child?'el fill':'el tutor'}</button></div>`;
+    ${fields}<div class="action-row"><button type="button" class="primary-btn" data-action="close-sheet">Fet</button><button type="button" class="danger-btn" data-action="${child?'delete-child':'delete-guardian'}" data-${child?'child':'guardian'}="${id}">${icon('trash',16)} Suprimeix ${child?'el fill':'el tutor'}</button></div>`;
 }
 function commitPersonOrder(kind:string,id:string,index:number):boolean {
   if(kind==='ec-activity'||kind==='ec-group'){
@@ -1219,9 +1219,7 @@ function returnFromDetail(date:string):Sheet{return detailOrigin==='day'?{type:'
 function sheetMarkup(){
   let contents='';
   if(sheet?.type==='personalOwner'){
-    const people=(personalTimeOff.people(state) as {key:string;name:string}[]).filter(person=>person.key!==state.preferences.mePerson);
-    contents=`<div class="sheet-heading"><div><h2 class="sheet-title">El meu perfil</h2>${people.length?'<p class="sheet-subtitle">Tria el teu nom si ja ets a la llista.</p>':''}</div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close',17)}</button></div>
-      ${people.map(person=>`<button type="button" class="option" data-action="person-me" data-person="${escapeHtml(person.key)}">${escapeHtml(person.name)}</button>`).join('')}
+    contents=`<div class="sheet-heading"><div><h2 class="sheet-title">El meu perfil</h2><p class="sheet-subtitle">Crea el perfil «Jo» per gestionar els teus dies i l’horari de feina.</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close',17)}</button></div>
       <div class="action-row"><button type="button" class="primary-btn" data-action="add-guardian" data-self="true">Crea el meu perfil</button></div>`;
   } else if(sheet?.type==='personalPaintDay'){
     contents=(window as Window & {personalYears?:any}).personalYears.paintForm(state,sheet.personKey,sheet.date,fullDate(sheet.date));
@@ -1515,10 +1513,7 @@ function render(){
   }
   mountCalendarScroll(monthAnchor,previousMain?.dataset.scrollKey!==scrollKey);
   if(currentSheet&&sheet?.type==='personalPaintDay'&&previousPaintDate!==sheet.date)currentSheet.querySelector<HTMLInputElement>('input:checked')?.focus({preventScroll:true});
-  else if(currentSheet&&sheet?.type==='personalOwner'){
-    const field=currentSheet.querySelector<HTMLButtonElement>('[data-action="person-me"]')??currentSheet.querySelector<HTMLButtonElement>('[data-self]');
-    field?.focus({preventScroll:true});
-  }
+  else if(currentSheet&&sheet?.type==='personalOwner')currentSheet.querySelector<HTMLButtonElement>('[data-self]')?.focus({preventScroll:true});
   else if(!currentSheet&&previousPaintDate&&isValidDate(previousPaintDate))$app.querySelector<HTMLButtonElement>(`[data-action="personal-paint-day"][data-date="${previousPaintDate}"]`)?.focus({preventScroll:true});
   else if(!currentSheet&&restorePaintToggle)$app.querySelector<HTMLButtonElement>('[data-action="personal-paint-toggle"]')?.focus({preventScroll:true});
   if(tab==='calendar'&&calendarView==='week')mountWeekNavigation();
@@ -1626,7 +1621,8 @@ function clickAction(button:HTMLElement){
       else sheet={type:'personalOwner',source:'calendar'};
       render();break;
     case 'personal-owner-open':
-      sheet={type:'personalOwner',source:'settings'};render();break;
+      if(!personalTimeOff.person(state,state.preferences.mePerson)){sheet={type:'personalOwner',source:'settings'};render();}
+      break;
     case 'personal-paint-day':{
       const date=button.dataset.date??'',personKey=state.preferences.mePerson;
       if(!personalPaintMode||tab!=='calendar'||calendarView==='week'||!isValidDate(date)||!personalTimeOff.person(state,personKey))break;
@@ -1654,14 +1650,6 @@ function clickAction(button:HTMLElement){
       const exists=key.startsWith('child:')?childById(key.slice(6)):key.startsWith('guardian:')?guardian(key.slice(9)):undefined;
       if(exists){sheet={type:'personDetails',personKey:key};render();}
       break;
-    }
-    case 'person-me':{
-      const key=button.dataset.person??'';
-      if(sheet?.type!=='personalOwner'||!personalTimeOff.person(state,key))break;
-      state.preferences.mePerson=key;
-      if(sheet.source==='calendar'){personalPaintMode=true;sheet=null;}
-      else sheet={type:'personDetails',personKey:key};
-      update();break;
     }
     case 'person-time-off':{
       const key=button.dataset.person??'';if(!personalTimeOff.person(state,key))break;
@@ -1975,7 +1963,9 @@ function clickAction(button:HTMLElement){
       state.children.push({id,name,birthDate:''});state.preferences.visibleChildren.push(id);for(const extra of state.extraRotations){if(extra.kind!=='night'&&extra.childIds.length===state.children.length-1){extra.childIds.push(id);extra.assignments[id]=[...(extra.assignments[prev?.id??'']??Array.from({length:extra.length},()=>''))];}}extraRotationDrafts={};extraRotationOpen=null;sheet={type:'personDetails',personKey:'child:'+id};update();notify('Fill afegit');break;
     }
     case 'add-guardian':{
-      const ownerDraft=button.dataset.self&&sheet?.type==='personalOwner'?sheet:null;
+      const own=button.dataset.self==='true';
+      const ownerDraft=own&&sheet?.type==='personalOwner'&&!personalTimeOff.person(state,state.preferences.mePerson)?sheet:null;
+      if(own&&!ownerDraft)break;
       const palette=['#b2a0e9','#97cbb7','#f0c17c','#8eb9d9','#d6a8bb'];const color=palette[state.guardians.length%palette.length]??'#aabbcc',id=newId();
       const key='guardian:'+id;
       state.guardians.push({id,name:ownerDraft?'Jo':`Tutor ${state.guardians.length+1}`,color});state.preferences.visibleGuardians.push(id);

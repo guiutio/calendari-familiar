@@ -69,7 +69,7 @@ function inReducedWindow(sessions, window) {
     return sessions.every(a => a.startTime >= window.startTime && a.endTime <= window.endTime);
 }
 const $app = document.getElementById('app');
-const APP_VERSION = '0.32.0';
+const APP_VERSION = '0.32.1';
 const TIMELINE_ZOOM_LEVELS = [25, 50, 75, 100, 125, 150];
 const FONT_SIZE_OPTIONS = ['normal', 'large', 'xlarge'];
 const FONT_SIZE_LABELS = { normal: 'Normal', large: 'Gran', xlarge: 'Molt gran' };
@@ -1322,7 +1322,7 @@ function personDetails(key) {
         `<div class="school-form-fields"><div class="field"><label for="guardian-name-${id}">Nom</label><input id="guardian-name-${id}" type="text" maxlength="70" value="${escapeHtml(tutor.name)}" data-action="guardian-name" data-guardian="${id}" /></div>
     <div class="field"><label for="guardian-color-${id}">Color al calendari</label><input id="guardian-color-${id}" type="color" value="${tutor.color}" data-action="guardian-color" data-guardian="${id}" /></div></div>${me ? `<h3 class="sheet-section-label">Horari laboral</h3>${personalTimeOff.sections(state, key)}` : ''}`;
     return `<div class="sheet-heading"><div><h2 class="sheet-title">${escapeHtml(person.name)}</h2><p class="sheet-subtitle">${child ? 'Fill' : me ? 'Jo' : 'Tutor o responsable'}</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close', 17)}</button></div>
-    ${fields}<div class="action-row"><button type="button" class="primary-btn" data-action="close-sheet">Fet</button>${me ? '<button type="button" class="soft-btn" data-action="personal-owner-open">Canvia el meu perfil</button>' : ''}<button type="button" class="danger-btn" data-action="${child ? 'delete-child' : 'delete-guardian'}" data-${child ? 'child' : 'guardian'}="${id}">${icon('trash', 16)} Suprimeix ${child ? 'el fill' : 'el tutor'}</button></div>`;
+    ${fields}<div class="action-row"><button type="button" class="primary-btn" data-action="close-sheet">Fet</button><button type="button" class="danger-btn" data-action="${child ? 'delete-child' : 'delete-guardian'}" data-${child ? 'child' : 'guardian'}="${id}">${icon('trash', 16)} Suprimeix ${child ? 'el fill' : 'el tutor'}</button></div>`;
 }
 function commitPersonOrder(kind, id, index) {
     if (kind === 'ec-activity' || kind === 'ec-group') {
@@ -1388,9 +1388,7 @@ function returnFromDetail(date) { return detailOrigin === 'day' ? { type: 'day',
 function sheetMarkup() {
     let contents = '';
     if (sheet?.type === 'personalOwner') {
-        const people = personalTimeOff.people(state).filter(person => person.key !== state.preferences.mePerson);
-        contents = `<div class="sheet-heading"><div><h2 class="sheet-title">El meu perfil</h2>${people.length ? '<p class="sheet-subtitle">Tria el teu nom si ja ets a la llista.</p>' : ''}</div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close', 17)}</button></div>
-      ${people.map(person => `<button type="button" class="option" data-action="person-me" data-person="${escapeHtml(person.key)}">${escapeHtml(person.name)}</button>`).join('')}
+        contents = `<div class="sheet-heading"><div><h2 class="sheet-title">El meu perfil</h2><p class="sheet-subtitle">Crea el perfil «Jo» per gestionar els teus dies i l’horari de feina.</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close', 17)}</button></div>
       <div class="action-row"><button type="button" class="primary-btn" data-action="add-guardian" data-self="true">Crea el meu perfil</button></div>`;
     }
     else if (sheet?.type === 'personalPaintDay') {
@@ -1767,10 +1765,8 @@ function render() {
     mountCalendarScroll(monthAnchor, previousMain?.dataset.scrollKey !== scrollKey);
     if (currentSheet && sheet?.type === 'personalPaintDay' && previousPaintDate !== sheet.date)
         currentSheet.querySelector('input:checked')?.focus({ preventScroll: true });
-    else if (currentSheet && sheet?.type === 'personalOwner') {
-        const field = currentSheet.querySelector('[data-action="person-me"]') ?? currentSheet.querySelector('[data-self]');
-        field?.focus({ preventScroll: true });
-    }
+    else if (currentSheet && sheet?.type === 'personalOwner')
+        currentSheet.querySelector('[data-self]')?.focus({ preventScroll: true });
     else if (!currentSheet && previousPaintDate && isValidDate(previousPaintDate))
         $app.querySelector(`[data-action="personal-paint-day"][data-date="${previousPaintDate}"]`)?.focus({ preventScroll: true });
     else if (!currentSheet && restorePaintToggle)
@@ -1998,8 +1994,10 @@ function clickAction(button) {
             render();
             break;
         case 'personal-owner-open':
-            sheet = { type: 'personalOwner', source: 'settings' };
-            render();
+            if (!personalTimeOff.person(state, state.preferences.mePerson)) {
+                sheet = { type: 'personalOwner', source: 'settings' };
+                render();
+            }
             break;
         case 'personal-paint-day': {
             const date = button.dataset.date ?? '', personKey = state.preferences.mePerson;
@@ -2052,20 +2050,6 @@ function clickAction(button) {
                 sheet = { type: 'personDetails', personKey: key };
                 render();
             }
-            break;
-        }
-        case 'person-me': {
-            const key = button.dataset.person ?? '';
-            if (sheet?.type !== 'personalOwner' || !personalTimeOff.person(state, key))
-                break;
-            state.preferences.mePerson = key;
-            if (sheet.source === 'calendar') {
-                personalPaintMode = true;
-                sheet = null;
-            }
-            else
-                sheet = { type: 'personDetails', personKey: key };
-            update();
             break;
         }
         case 'person-time-off': {
@@ -2845,7 +2829,10 @@ function clickAction(button) {
             break;
         }
         case 'add-guardian': {
-            const ownerDraft = button.dataset.self && sheet?.type === 'personalOwner' ? sheet : null;
+            const own = button.dataset.self === 'true';
+            const ownerDraft = own && sheet?.type === 'personalOwner' && !personalTimeOff.person(state, state.preferences.mePerson) ? sheet : null;
+            if (own && !ownerDraft)
+                break;
             const palette = ['#b2a0e9', '#97cbb7', '#f0c17c', '#8eb9d9', '#d6a8bb'];
             const color = palette[state.guardians.length % palette.length] ?? '#aabbcc', id = newId();
             const key = 'guardian:' + id;

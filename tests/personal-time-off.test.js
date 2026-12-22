@@ -86,7 +86,7 @@ function working(s,key='guardian:same',days=[0,1,2,3,4,5,6]){
 
 test('Any, Mes i Setmana atenuen les dates lliures de la persona identificada',()=>{
  const s=setup();working(s,'guardian:same',[0,1,2,3,4]);
- s.api.setMe(s.state,'guardian:same');s.holidays(['2026-11-03']);
+ s.state.preferences.mePerson='guardian:same';s.holidays(['2026-11-03']);
  const html=s.ctx.monthPanel(2026*12+10,s.state.children,'2026-11-02');
  const cell=date=>html.match(new RegExp('data-action="show-calendar-day" data-date="'+date+'"[\\s\\S]*?</button>'))[0];
  assert.match(cell('2026-11-03'),/class="day-number is-day-off"/);
@@ -104,7 +104,7 @@ test('Any, Mes i Setmana atenuen les dates lliures de la persona identificada',(
  const week=s.ctx.weekTimeline('2026-11-02',s.state.children);
  assert.match(week,/class="week-date-button is-day-off" data-action="focus-week-day" data-date="2026-11-07"/);
  assert.match(week,/class="week-date-button" data-action="focus-week-day" data-date="2026-11-06"/);
- s.api.setMe(s.state,'guardian:same');
+ s.state.preferences.mePerson='';
  assert.doesNotMatch(s.ctx.monthPanel(2026*12+10,s.state.children,'2026-11-02'),/is-day-off/);
  assert.doesNotMatch(s.ctx.yearOverview(2026,s.state.children,'2026-11-02'),/is-day-off/);
 });
@@ -113,8 +113,7 @@ test('Any, Mes i Setmana atenuen les dates lliures de la persona identificada',(
 test('Jo encapçala Persones i és l’únic perfil amb feina i calendari personal',()=>{
  const s=setup();s.holidays(['2026-11-03']);s.holidays(['2026-11-06'],'guardian:other');
  assert.match(s.ctx.peoplePage(),/class="section-title">Jo<\/h2>.*data-action="personal-owner-open"/);
- s.click('personal-owner-open');s.click('person-me',{person:'child:same'});assert.equal(s.state.preferences.mePerson,'');
- s.click('person-me');
+ s.state.preferences.mePerson='guardian:same';s.click('open-person');
  const html=s.ctx.peoplePage();
  assert.match(html,/class="section-title">Jo<\/h2>[\s\S]*guardian:same[\s\S]*class="section-title">Fills<\/h2>[\s\S]*class="section-title">Altres tutors i responsables<\/h2>[\s\S]*guardian:other/);
  assert.equal((html.match(/data-person="guardian:same"/g)||[]).length,1);
@@ -164,18 +163,33 @@ test('afegir, editar i eliminar vacances valida tot el període i conserva els a
  assert.deepEqual(plain(s.api.get(s.state,'guardian:other').holidays),['2026-11-02']);
 });
 
-test('canviar de perfil propi mou la fitxa i conserva el calendari anterior al JSON',()=>{
- const s=setup();s.click('personal-owner-open');s.click('person-me');
- assert.equal(s.state.preferences.mePerson,'guardian:same');
- s.holidays(['2026-11-02']);assert.match(s.api.filterMarkup(s.state,false),/Guiu · Jo/);
- s.click('personal-owner-open');s.click('person-me',{person:'unknown'});
- assert.equal(s.state.preferences.mePerson,'guardian:same');
+test('el perfil Jo es crea a part dels tutors que ja existeixen',()=>{
+ const s=setup();s.holidays(['2026-11-02'],'guardian:other');
+ const existing=plain(s.state.guardians),records=JSON.stringify(s.state.personTimeOff);
+ s.click('personal-owner-open');
+ assert.match(s.ctx.sheetMarkup(),/data-action="add-guardian" data-self="true"/);
+ assert.doesNotMatch(s.ctx.sheetMarkup(),/person-me|Guiu|Rebeca/);
+ s.click('person-me',{person:'guardian:other'});assert.equal(s.state.preferences.mePerson,'');
+ s.click('add-guardian',{self:'true',person:'guardian:other'});
+ const me=s.state.guardians.at(-1),key='guardian:'+me.id;
+ assert.equal(me.name,'Jo');assert.equal(s.state.preferences.mePerson,key);
+ assert.deepEqual(plain(s.state.guardians.slice(0,-1)),existing);
+ assert.equal(JSON.stringify(s.state.personTimeOff),records);
+ assert.equal(s.ctx.sheet.personKey,key);
+});
+
+test('un perfil Jo existent conserva la identitat i els dies quan es visita un altre tutor',()=>{
+ const s=setup();s.state.preferences.mePerson='guardian:same';s.holidays(['2026-11-02']);
+ const before=JSON.stringify(s.state);
+ s.click('open-person');assert.doesNotMatch(s.ctx.sheetMarkup(),/Canvia el meu perfil|personal-owner-open/);
+ s.click('open-person',{person:'guardian:other'});
+ s.click('personal-owner-open');assert.equal(s.ctx.sheet.personKey,'guardian:other');
  s.click('person-me',{person:'guardian:other'});
- assert.equal(s.state.preferences.mePerson,'guardian:other');
- assert.match(s.ctx.peoplePage(),/class="section-title">Jo<\/h2>[\s\S]*guardian:other[\s\S]*Altres tutors i responsables[\s\S]*guardian:same/);
- const data=s.api.clean(plain(s.state.personTimeOff),s.state.children,s.state.guardians);
- assert.deepEqual(plain(data['guardian:same'].holidays),['2026-11-02']);
- assert.doesNotMatch(s.ctx.calendarLegend(),/Festius personals/);
+ s.ctx.sheet={type:'personalOwner',source:'settings'};
+ s.click('add-guardian',{self:'true'});
+ assert.equal(JSON.stringify(s.state),before);
+ assert.equal(s.saves,0);
+ assert.match(s.ctx.calendarLegend(),/Festius personals · Guiu/);
 });
 
 test('Fills i Tutors són llistes reordenables i les dades s’obren a la fitxa de la persona',()=>{
@@ -312,7 +326,7 @@ test('els contorns es tanquen al canvi de mes i d’any, amb extrems inclusius',
 });
 
 test('Mes i Any generen els contorns només als dies afectats i responen als filtres',()=>{
- const s=setup();s.api.setMe(s.state,'guardian:same');working(s);s.holidays(['2026-11-02','2026-11-03','2026-11-04']);
+ const s=setup();s.state.preferences.mePerson='guardian:same';working(s);s.holidays(['2026-11-02','2026-11-03','2026-11-04']);
  s.vacation({name:'Descans',startDate:'2026-11-03',endDate:'2026-11-05'});
  const render=()=>[s.ctx.monthPanel(2026*12+10,s.state.children,'2026-11-02'),s.ctx.yearOverview(2026,s.state.children,'2026-11-02')];
  for(const html of render()){
@@ -335,7 +349,7 @@ test('el panell de filtres identifica qui soc jo i el botó de filtres indica se
 
 test('eliminar una persona neteja el seu calendari i la identitat, sense tocar persones amb el mateix id',()=>{
  const s=setup();s.holidays(['2026-11-03'],'guardian:same');
- s.click('person-me',{person:'child:same'});s.ctx.removeChild('same');
+ s.ctx.removeChild('same');
  assert.equal(s.state.preferences.mePerson,'');assert.equal(s.state.personTimeOff['child:same'],undefined);
  assert.ok(s.state.personTimeOff['guardian:same']);assert.equal(s.state.guardians.length,2);
  s.state.preferences.mePerson='guardian:same';s.ctx.removeGuardian('same');
@@ -379,7 +393,7 @@ test('els formularis escapen els noms, conserven dates natives i mantenen llegib
 });
 
 test('un calendari de tutor també és visible a Any sense tenir fills',()=>{
- const s=setup();s.api.setMe(s.state,'guardian:same');s.holidays(['2026-11-02']);s.state.children=[];
+ const s=setup();s.state.preferences.mePerson='guardian:same';s.holidays(['2026-11-02']);s.state.children=[];
  const html=s.ctx.yearOverview(2026,[],'2026-11-02');
  assert.equal((html.match(/data-personal-kind="holiday"/g)||[]).length,1);
  assert.doesNotMatch(html,/class="month-mini/);
@@ -400,7 +414,7 @@ test('marcar festius conserva el desplaçament i el focus del selector personal'
 });
 
 test('els contorns i la seva llegenda es limiten a Any i Mes',()=>{
- const s=setup();s.api.setMe(s.state,'guardian:same');working(s);s.holidays(['2026-11-02']);s.vacation({name:'Descans',startDate:'2026-11-02',endDate:'2026-11-03'});
+ const s=setup();s.state.preferences.mePerson='guardian:same';working(s);s.holidays(['2026-11-02']);s.vacation({name:'Descans',startDate:'2026-11-02',endDate:'2026-11-03'});
  Object.assign(s.ctx,{weekTimeline:()=>'<div>Setmana</div>',dayTimeline:()=>'<div>Dia</div>',schoolInfoForDay:()=>'',timelineZoomForView:()=>50});
  for(const view of ['week']){
   s.ctx.calendarView=view;assert.doesNotMatch(s.ctx.calendarPage(),/personal-outline|Festius personals|Vacances personals/);
@@ -452,7 +466,7 @@ test('colors independents per persona i tipus, desats sense alterar dates ni el 
 });
 
 test('Any i Mes només mostren els contorns de la persona identificada',()=>{
- const s=setup();s.api.setMe(s.state,'guardian:same');s.state.guardians.push({id:'third',name:'Àvia',color:'#555555'});working(s,'guardian:third');
+ const s=setup();s.state.preferences.mePerson='guardian:same';s.state.guardians.push({id:'third',name:'Àvia',color:'#555555'});working(s,'guardian:third');
  s.holidays(['2026-11-02']);s.vacation({name:'Descans',startDate:'2026-11-02',endDate:'2026-11-03'},'guardian:third');
  s.holidays(['2026-11-02'],'guardian:other');
  for(const [key,kind,color] of [['guardian:same','holiday','#123abc'],['guardian:third','vacation','#abcdef'],['guardian:other','holiday','#aa0011']])s.api.setColor(s.state,key,kind,color);

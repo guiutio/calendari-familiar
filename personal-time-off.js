@@ -74,7 +74,6 @@
   if(state.preferences.mePerson===key)state.preferences.mePerson='';
   if(state.preferences.visibleTimeOffPeople)state.preferences.visibleTimeOffPeople=state.preferences.visibleTimeOffPeople.filter(k=>k!==key);
  }
- function setMe(state,key){if(!person(state,key))return false;state.preferences.mePerson=state.preferences.mePerson===key?'':key;return true;}
  function showAll(state){state.preferences.showWorkSchedules=true;state.preferences.showPersonalHolidays=true;state.preferences.showPersonalVacations=true;state.preferences.showPersonalOthers=true;state.preferences.visibleTimeOffPeople=people(state).filter(p=>hasData(state,p.key)).map(p=>p.key);}
  function filtered(state,includeWork=true){
   const prefs=state.preferences,key=prefs.mePerson;
@@ -213,5 +212,5 @@
   const p=person(state,key),v=get(state,key).vacations.find(v=>v.id===id);if(!p||(id&&!v))return '';
   return heading(v?'Edita vacances':'Afegeix vacances',p.name)+`<form data-person-vacation-form="true" data-person="${esc(key)}" data-period="${esc(v?.id??'')}"><div class="school-form-fields"><div class="field"><label>Nom del període<input type="text" name="name" maxlength="120" value="${esc(v?.name??'Vacances')}" required></label></div><div class="form-row"><div class="field"><label>Data d’inici<input type="date" name="startDate" value="${v?.startDate??today}" required></label></div><div class="field"><label>Data final<input type="date" name="endDate" value="${v?.endDate??today}" required></label></div></div></div><p class="settings-note">L’inici i el final estan inclosos.</p><div class="action-row"><button type="submit" class="primary-btn">Desa el període</button><button type="button" class="soft-btn" data-action="person-time-off" data-person="${esc(key)}">Cancel·la</button></div></form>`;
  }
- window.personalTimeOff={valid,color,setColor,people,person,get,clean,cleanPreferences,hasData,setHolidays,saveVacation,deleteVacation,removePerson,setMe,showAll,filtered,mergeRanges,visibleEntries,calendarEntries,marks,filterMarkup,legendMarkup,sections,panel,holidayPicker,vacationForm};
+ window.personalTimeOff={valid,color,setColor,people,person,get,clean,cleanPreferences,hasData,setHolidays,saveVacation,deleteVacation,removePerson,showAll,filtered,mergeRanges,visibleEntries,calendarEntries,marks,filterMarkup,legendMarkup,sections,panel,holidayPicker,vacationForm};
 })();
