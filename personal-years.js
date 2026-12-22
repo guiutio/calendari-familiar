@@ -188,7 +188,14 @@
  function sections(s,k){
   const p=person(s,k);if(!p)return '';
   const list=years(s,k),colors=Object.entries(kinds).map(([kind,label])=>`<label class="personal-year-color"><input class="color-input" type="color" value="${window.personalTimeOff.color(s,k,kind)}" data-action="person-off-color" data-person="${esc(k)}" data-kind="${kind}" aria-label="Color de ${label.toLowerCase()} de ${esc(p.name)}">${label}</label>`).join('');
-  return (window.workSchedule?.listMarkup(s,k)??'')+`<div class="school-period"><div class="panel-header"><strong>Calendaris anuals</strong><button type="button" class="secondary-btn" data-action="person-year-add" data-person="${esc(k)}">+ Any</button></div>${list.length?`<ol class="people-list" aria-label="Anys del calendari personal, de més recent a més antic">${list.map(y=>{const n=used(s,k,y),limit=profile(s,k,y)?.vacationAllowance;return `<li class="person-list-row"><button type="button" class="person-list-open" data-action="person-year-open" ${identity(k,y)}><span class="person-list-name">${y}<small>${daysLabel(n)} de vacances${limit==null?' · límit pendent de definir':' · '+(limit-n)+' per assignar'}</small></span><span aria-hidden="true">›</span></button></li>`;}).join('')}</ol>`:'<p class="settings-note">Afegeix un any per gestionar festius, vacances i altres absències.</p>'}</div><div class="school-period"><strong>Colors del calendari</strong><div class="personal-year-colors">${colors}</div><p class="settings-note">S’apliquen als contorns de tots els anys.</p></div>`;
+  const rows=list.map(y=>{
+   const n=used(s,k,y),limit=profile(s,k,y)?.vacationAllowance,attrs=identity(k,y);
+   return `<li class="person-list-row">
+    <button type="button" class="person-list-open" data-action="person-year-open" ${attrs}><span class="person-list-name">${y}<small>${daysLabel(n)} de vacances${limit==null?' · límit pendent de definir':' · '+(limit-n)+' per assignar'}</small></span><span aria-hidden="true">›</span></button>
+    <button type="button" class="danger-btn personal-year-delete" data-action="person-year-delete" ${attrs} aria-label="Elimina l’any ${y}" title="Elimina l’any ${y}">×</button>
+   </li>`;
+  }).join('');
+  return (window.workSchedule?.listMarkup(s,k)??'')+`<div class="school-period"><div class="panel-header"><strong>Calendaris anuals</strong><button type="button" class="secondary-btn" data-action="person-year-add" data-person="${esc(k)}">+ Any</button></div>${rows?`<ol class="people-list" aria-label="Anys del calendari laboral, de més recent a més antic">${rows}</ol>`:'<p class="settings-note">Afegeix un any per gestionar festius, vacances i altres absències.</p>'}</div><div class="school-period"><strong>Colors del calendari</strong><div class="personal-year-colors">${colors}</div><p class="settings-note">S’apliquen als contorns de tots els anys.</p></div>`;
  }
  function daySection(key,year,kind,item,expanded){
   const label=kinds[kind], dates=item[dayLists[kind]], comments=item[commentField(kind)];
@@ -241,7 +248,7 @@
   if(action==='person-year-open')return {sheet:{type:'personYear',personKey:key,year:y}};
   if(action==='person-year-edit')return {sheet:{type:'personYearForm',personKey:key,year:y}};
   if(action==='person-year-delete'){
-   if(!confirm(`Vols eliminar els festius, vacances i altres absències de ${y} d’aquesta persona?`))return null;
+   if(!confirm(`Vols eliminar el calendari de ${y} i tots els seus festius, dies de vacances, altres absències i comentaris?`))return null;
    return removeYear(s,key,y,newId)?{sheet:{type:'personDetails',personKey:key},changed:true,message:'Any eliminat'}:null;
   }
   if(action==='person-days-comment'){

@@ -64,7 +64,12 @@ test('JSON conserva anys, dies, quotes i colors i rebutja dades incoherents sens
 });
 test('eliminar un any conserva els altres anys i els horaris de feina',()=>{
  const s=setup();s.state.personTimeOff[s.key]={holidays:['2026-01-01','2027-01-01'],vacations:[{...oldLeave}],workRotations:[]};s.year(2026,10);s.year(2027,7);s.days('other',['2026-11-02']);s.days('other',['2027-01-02'],2027);
- assert.equal(s.api.removeYear(s.state,s.key,2026,s.id),true);assert.deepEqual(plain(s.api.years(s.state,s.key)),[2027]);assert.equal(s.api.used(s.state,s.key,2027),7);assert.deepEqual(plain(s.state.personTimeOff[s.key].holidays),['2027-01-01']);assert.deepEqual(plain(s.api.get(s.state,s.key,2027).others),['2027-01-02']);assert.deepEqual(s.state.personTimeOff[s.key].workRotations,[]);
+ const button={action:'person-year-delete',person:s.key,year:'2026'};
+ const detail={type:'personDetails',personKey:s.key};
+ const before=JSON.stringify(s.state);let confirmation='';
+ assert.equal(s.api.click(s.state,detail,button,'2026-12-22',s.id,message=>{confirmation=message;return false;}),null);
+ assert.match(confirmation,/calendari de 2026/);assert.equal(JSON.stringify(s.state),before);
+ assert.deepEqual(plain(s.api.click(s.state,detail,button,'2026-12-22',s.id,()=>true).sheet),detail);assert.deepEqual(plain(s.api.years(s.state,s.key)),[2027]);assert.equal(s.api.used(s.state,s.key,2027),7);assert.deepEqual(plain(s.state.personTimeOff[s.key].holidays),['2027-01-01']);assert.deepEqual(plain(s.api.get(s.state,s.key,2027).others),['2027-01-02']);assert.deepEqual(s.state.personTimeOff[s.key].workRotations,[]);
 });
 test('altres anul·la feina i té contorns i filtre propis sense descomptar vacances',()=>{
  const s=setup();s.year(2026,1);const work=s.work.draft(s.state,s.key,undefined,'2026-01-01');for(let i=0;i<5;i++)work.days[i]=[{startTime:'09:00',endTime:'17:00'}];assert.equal(s.work.save(s.state,s.key,work,s.id),'');s.days('other',['2026-11-02']);
@@ -74,6 +79,7 @@ test('altres anul·la feina i té contorns i filtre propis sense descomptar vaca
 });
 test('llista d’anys inversa i tres selectors de dies amb saldo visible i contingut escapat',()=>{
  const s=setup();s.year(2026,2);s.year(2027,3);s.days('vacation',['2026-11-02']);const html=s.personal.sections(s.state,s.key);assert.ok(html.indexOf('data-year="2027"')<html.indexOf('data-year="2026"'));assert.doesNotMatch(html,/person-vacation-add|person-holidays"/);assert.match(html,/data-action="person-year-add"/);
+ assert.deepEqual([...html.matchAll(/data-action="person-year-delete"[^>]+aria-label="Elimina l’any (\d+)"/g)].map(match=>match[1]),['2027','2026']);
  const page=s.api.yearPage(s.state,s.key,2026);assert.equal((page.match(/data-action="person-days-open"/g)||[]).length,3);assert.match(page,/1 dia de vacances per assignar/);assert.match(page,/Guiu &lt;prova&gt;/);assert.match(page,/Altres absències/);assert.match(s.api.yearForm(s.state,s.key,2026,'2026-12-22'),/name="year"[^>]+readonly/);
  const before=JSON.stringify(s.state);assert.equal(s.api.saveYear(s.state,'child:g',undefined,s.values({year:'2026',vacationAllowance:'22'})),'Persona no disponible');assert.equal(JSON.stringify(s.state),before);
 });

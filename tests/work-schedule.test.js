@@ -148,7 +148,7 @@ test('el diàleg de Dia mostra el resultat laboral amb filtres i les graelles qu
 
 test('Horari laboral substitueix el títol antic i cada color és dins de la seva secció amb l’estil compartit',()=>{
  const s=setup(),html=s.personal.panel(s.state,s.key),css=read('styles.css');
- assert.ok(html.includes('Horari laboral'));assert.ok(html.includes('Rotacions de feina'));
+ assert.match(html,/<strong>Horari laboral \(0\)<\/strong>/);
  assert.doesNotMatch(html,/personal-color-settings|<h2[^>]*>Festius i vacances/);
  const holiday=html.indexOf('data-kind="holiday"'),vacation=html.indexOf('data-kind="vacation"');
  assert.ok(holiday<html.indexOf('<strong>Festius'));assert.ok(vacation>html.indexOf('Encara no hi ha festius.'));assert.ok(vacation<html.indexOf('<strong>Vacances'));
