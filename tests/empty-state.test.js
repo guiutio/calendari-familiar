@@ -103,7 +103,7 @@ test('es pot eliminar l’únic fill i es netegen les referències',()=>{
   context.state.overrides['2026-10-30|'+id]='';
   context.state.bandOverrides['2026-10-30|'+id+'|mati']='';
   context.state.daySlots['2026-10-30|'+id]=[{id:'s',startTime:'10:00',endTime:'11:00',guardianId:''}];
-  context.state.schools=[{childIds:[id],years:[{groups:[{childIds:[id],childSchedules:{[id]:[]},reducedChildSchedules:{[id]:[]}}]}]}];
+  context.state.schools=[{years:[{childIds:[id],groups:[{childIds:[id],childSchedules:{[id]:[]},reducedChildSchedules:{[id]:[]}}]}]}];
   vm.runInContext(`removeChild('${id}')`,context);
   assert.equal(context.sheet,null);
   assert.equal(context.state.children.length,0);
@@ -112,7 +112,7 @@ test('es pot eliminar l’únic fill i es netegen les referències',()=>{
   assert.deepEqual(asJSON(context.state.bandOverrides),{});
   assert.deepEqual(asJSON(context.state.daySlots),{});
   assert.deepEqual(asJSON(context.state.preferences.visibleChildren),[]);
-  assert.deepEqual(asJSON(context.state.schools[0].childIds),[]);
+  assert.deepEqual(asJSON(context.state.schools[0].years[0].childIds),[]);
 });
 test('es pot eliminar el darrer tutor i les nits queden sense assignar',()=>{
   const {context}=makeContext();
@@ -160,8 +160,8 @@ test('configuració i vistes tenen botons útils fins i tot amb zero fills',()=>
   assert.match(ts,/data-action="tab" data-tab="people">Ves a Persones/);
   assert.match(ts,/class="calendar-empty-state"/);
   assert.match(ts,/!isValidDate\(date\)\|\|!state.children.length/);
-  assert.match(html,/app\.js\?v=0\.32\.2/);
-  assert.match(sw,/calendari-familiar-v0\.32\.2/);
+  assert.match(html,/app\.js\?v=0\.32\.3/);
+  assert.match(sw,/calendari-familiar-v0\.32\.3/);
 });
 
 test('el mes amb zero fills és visualment net i ofereix un botó per començar',()=>{

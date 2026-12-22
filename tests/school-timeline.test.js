@@ -42,10 +42,38 @@ test('evita HTML maliciós procedent de descripcions',()=>{
  assert.match(out,/&lt;script&gt;/);
 });
 test('els recursos s’inclouen a la PWA i el JS d’inici',()=>{
- assert.match(html,/school-timeline\.js\?v=0\.32\.2/);
- assert.match(sw,/school-timeline\.js\?v=0\.32\.2/);
+ assert.match(html,/school-timeline\.js\?v=0\.32\.3/);
+ assert.match(sw,/school-timeline\.js\?v=0\.32\.3/);
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/schoolCalendarUI\?\.render/);
  assert.match(app,/dayTimelineUI\.renderWeek/);
  assert.match(app,/snapshot\.activities\.length/);
+});
+
+test('migra les associacions antigues als cursos i mostra cada fill al seu centre',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const block=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+ const clean=new Function(block('const SESSION_KINDS','const BANDS')+block('function localDate(', 'function emptyState(')+block('const SCHOOL_PALETTE', 'function cleanState(')+'return cleanSchools')();
+ const next={id:'27-28',startDate:'2027-09-01',endDate:'2028-06-30',holidays:[],groups:[]};
+ const past={...school.years[0],id:'26-27',groups:[{id:'comu',name:'Grup comú',childIds:['elna','blai'],weeklySchedule:[]}]};
+ const old={...school,childIds:['elna','blai'],years:[past,next]};
+ const moved={...school,id:'nou-centre',name:'Centre nou',color:'#f9a65a',years:[{...next,groups:[{id:'nou-grup',name:'Grup nou',childIds:['elna'],weeklySchedule:[]}]}]};
+ const raw=[old,moved],before=JSON.stringify(raw),date='2027-09-08';
+ const schools=clean(raw,children);
+ assert.equal(JSON.stringify(raw),before);
+ assert.ok(schools.every(s=>!Object.hasOwn(s,'childIds')));
+ assert.deepEqual(schools[0].years[1].childIds,['blai']);
+ assert.deepEqual(JSON.parse(JSON.stringify(clean(schools,children))),JSON.parse(JSON.stringify(schools)));
+ const sessions=s=>[{id:'jornada',startTime:s.id===old.id?'09:00':'08:00',endTime:s.id===old.id?'16:30':'14:30'}];
+ const events=(date,visible)=>collect(date,children,schools,visible,sessions);
+ const assignments=(date,visible)=>Array.from(events(date,visible),a=>[a.childId,a.schoolId]);
+ assert.deepEqual(assignments('2026-11-02',['escola','nou-centre']),[['blai','escola'],['elna','escola']]);
+ assert.deepEqual(assignments(date,['escola','nou-centre']),[['elna','nou-centre'],['blai','escola']]);
+ assert.deepEqual(assignments(date,['escola']),[['blai','escola']],'Ocultar el centre nou no ha de recuperar l’antic');
+ vm.runInNewContext(readFileSync(new URL('../day-timeline.js',import.meta.url),'utf8'),context);
+ const week=date=>context.window.dayTimelineUI.renderWeek(date,[{date,label:date,activities:events(date,['escola','nou-centre']),nightSegments:{}}],children,50);
+ assert.match(week('2026-11-02'),/day-school-block day-shared-block/);
+ assert.doesNotMatch(week(date),/day-school-block day-shared-block/);
+ schools[1].years[0].holidays=[date];
+ assert.deepEqual(assignments(date,['escola','nou-centre']),[['blai','escola']],'Un festiu al centre nou no és lectiu al centre antic');
 });

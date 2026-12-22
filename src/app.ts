@@ -12,8 +12,8 @@ type ClassGroup = { id:string; name:string; tutorName:string; weeklySchedule:Wee
 type ReducedWindow = {startTime:string;endTime:string};
 type ScheduleMode = 'ordinary' | 'reduced';
 type SchoolVacation = {id:string;name:string;startDate:string;endDate:string};
-type SchoolYear = { id:string; startDate:string; endDate:string; holidays:string[]; vacations:SchoolVacation[]; reducedDays:string[]; groups:ClassGroup[]; ordinaryWindow?:ReducedWindow; reducedWindow?:ReducedWindow };
-type School = { id:string; name:string; address:string; phone:string; color:string; years:SchoolYear[]; weeklySchedule:WeeklySession[]; childIds:string[] };
+type SchoolYear = { id:string; startDate:string; endDate:string; holidays:string[]; vacations:SchoolVacation[]; reducedDays:string[]; groups:ClassGroup[]; childIds?:string[]; ordinaryWindow?:ReducedWindow; reducedWindow?:ReducedWindow };
+type School = { id:string; name:string; address:string; phone:string; color:string; years:SchoolYear[]; weeklySchedule:WeeklySession[] };
 
 type ThemeMode = 'auto' | 'light' | 'dark';
 type FontSize = 'normal' | 'large' | 'xlarge';
@@ -105,7 +105,7 @@ type Tab = 'extracurricular' | 'calendar' | 'rotation' | 'schools' | 'people' | 
 type Sheet = {type:'personalOwner';source:'calendar'|'settings'}|{type:'personalPaintDay';personKey:string;date:string}|{type:'personDayComment';personKey:string;year:number;kind:PersonalDayKind;date:string}|{type:'personYear';personKey:string;year:number;expandedKind?:PersonalDayKind}|{type:'personYearForm';personKey:string;year?:number}|{type:'personDays';personKey:string;year:number;kind:PersonalDayKind;month:string;dates:string[]}|{type:'sharedBlock';date:string;members:{childId:string;sourceId:string}[]}|{type:'dateBlock';date:string;childId:string;sourceId:string;origin?:'day'|'extracurricular'}|{type:'extracurricular';editor:ExtracurricularEditor}|{type:'rotationType'}|{type:'personDetails';personKey:string}|{type:'personWork';personKey:string;draft:WorkDraft}|{type:'personHolidays';personKey:string;month:string;dates:string[]}|{type:'personVacation';personKey:string;periodId?:string}|{ type:'filters' } | { type:'zoom' } | { type:'legend' } | { type:'dayEdit'; date:string } | { type:'day'; date:string } | {type:'daySlotForm';date:string;childId:string;slotId?:string} | {type:'bandEdit';date:string;childId:string;band:TimeBand;viewDate?:string} | {type:'extraCell';rotationId:string;childId:string;index:number} | {type:'extraWeek';rotationId:string;childId:string;week:number} | {type:'extraDate';rotationId:string;childId:string;date:string} | {type:'schoolForm';schoolId?:string} | {type:'yearForm';schoolId:string;yearId?:string} | {type:'groupForm';schoolId:string;yearId:string;groupId?:string} | {type:'schoolVacationForm';schoolId:string;yearId:string;vacationId?:string} | {type:'schoolDayForm';schoolId:string;yearId:string;kind:'holiday'|'reduced';month:string;dates:string[]} | {type:'reducedWindowForm';schoolId:string;yearId:string} | {type:'ordinaryWindowForm';schoolId:string;yearId:string} | {type:'scheduleForm';schoolId:string;yearId:string;groupId:string;childId?:string;sessionId?:string;mode?:ScheduleMode} | {type:'schoolActivity';date:string;childId:string;schoolId:string;sessionId:string} | null;
 
 const $app = document.getElementById('app')!;
-const APP_VERSION = '0.32.2';
+const APP_VERSION = '0.32.3';
 const TIMELINE_ZOOM_LEVELS:readonly number[]=[25,50,75,100,125,150];
 const FONT_SIZE_OPTIONS:readonly FontSize[]=['normal','large','xlarge'];
 const FONT_SIZE_LABELS:Record<FontSize,string>={normal:'Normal',large:'Gran',xlarge:'Molt gran'};
@@ -219,12 +219,12 @@ function cleanSchools(raw:unknown,children:Child[]):School[]{
   const name=(x:unknown,max=120)=>typeof x==='string'?x.trim().slice(0,max):'';
   const validTime=(t:unknown)=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const acceptedColors=new Set<string>();
-  return raw.map((entry:unknown,index:number)=>{
-    const school=entry as Partial<School>;
+  const parsed=raw.map((entry:unknown)=>{
+    const school=entry as Partial<School> & {childIds?:string[]};
     if(!school||!isText(school.id)||schoolIds.has(school.id!)||!name(school.name)||!Array.isArray(school.years)||school.years.length>60)throw Error('Hi ha una escola invàlida a la còpia');
     schoolIds.add(school.id!);
     const preferredColor=typeof school.color==='string'&&/^#[0-9a-fA-F]{6}$/.test(school.color)?school.color.toLowerCase():'';
-    const previouslyColored=[...acceptedColors].map((color,i)=>({id:String(i),name:'',address:'',phone:'',color,years:[],weeklySchedule:[],childIds:[]} as School));
+    const previouslyColored=[...acceptedColors].map((color,i)=>({id:String(i),name:'',address:'',phone:'',color,years:[],weeklySchedule:[]} as School));
     const color=preferredColor&&!acceptedColors.has(preferredColor)?preferredColor:suggestedSchoolColor(previouslyColored);
     acceptedColors.add(color);
     const yearIds=new Set<string>();
@@ -299,13 +299,34 @@ function cleanSchools(raw:unknown,children:Child[]):School[]{
         if(reducedWindow&&(reducedWeeklySchedule!==undefined&&!inReducedWindow(reducedWeeklySchedule,reducedWindow)||Object.values(reducedChildSchedules).some(a=>!inReducedWindow(a,reducedWindow))))throw Error('Hi ha activitats fora de les hores de jornada reduïda');
         return {id:g.id,name:name(g.name,80),tutorName:name(g.tutorName,100),weeklySchedule,childIds,childSchedules,reducedWeeklySchedule,reducedChildSchedules};
       });
-      return {id:year.id,startDate:year.startDate,endDate:year.endDate,holidays,vacations,reducedDays,groups,reducedWindow,ordinaryWindow};
+      const childIds=year.childIds;
+      if(childIds!==undefined&&(!Array.isArray(childIds)||new Set(childIds).size!==childIds.length||childIds.some(id=>!childSet.has(id))))throw Error('La matrícula del curs no és vàlida');
+      return {id:year.id,startDate:year.startDate,endDate:year.endDate,holidays,vacations,reducedDays,groups,reducedWindow,ordinaryWindow,...(childIds===undefined?{}:{childIds:childIds.filter(id=>!enrolled.has(id))})};
     });
-    const schoolChildIds=school.childIds===undefined?[]:school.childIds;
-     if(!Array.isArray(schoolChildIds)||schoolChildIds.length>30||schoolChildIds.some(id=>typeof id!=='string'||!childSet.has(id))||new Set(schoolChildIds).size!==schoolChildIds.length)throw Error('Els fills associats a l’escola no són vàlids');
-     return {id:school.id!,name:name(school.name,100),address:name(school.address,200),phone:name(school.phone,50),color,years,weeklySchedule:cleanSchoolWeeklySchedule(school.weeklySchedule??[]),childIds:[...schoolChildIds]};
+    const legacy=school.childIds===undefined?[]:school.childIds;
+    if(!Array.isArray(legacy)||legacy.length>30||legacy.some(id=>!childSet.has(id))||new Set(legacy).size!==legacy.length)throw Error('Els fills associats a l’escola no són vàlids');
+    return {school:{id:school.id!,name:name(school.name,100),address:name(school.address,200),phone:name(school.phone,50),color,years,weeklySchedule:cleanSchoolWeeklySchedule(school.weeklySchedule??[])},legacy};
   });
+  // Migrem l’associació antiga només als cursos presents a la còpia. Una matrícula
+  // explícita en un curs solapat té prioritat sobre l’associació antiga d’un altre centre.
+  const explicitByChild=new Map<string,{schoolId:string;year:SchoolYear}[]>();
+  for(const {school} of parsed)for(const year of school.years){
+    const explicit=new Set([...(year.childIds??[]),...year.groups.flatMap(group=>group.childIds)]);
+    for(const id of explicit){
+      const entry={schoolId:school.id,year},existing=explicitByChild.get(id);
+      if(existing)existing.push(entry);
+      else explicitByChild.set(id,[entry]);
+    }
+  }
+  for(const {school,legacy} of parsed)for(const year of school.years){
+    if(year.childIds!==undefined||!legacy.length)continue;
+    year.childIds=legacy.filter(id=>!explicitByChild.get(id)?.some(entry=>
+      entry.year===year||(entry.schoolId!==school.id&&entry.year.startDate<=year.endDate&&entry.year.endDate>=year.startDate)
+    ));
+  }
+  return parsed.map(({school})=>school);
 }
+
 function cleanState(raw:unknown):AppState {
   if(!raw || typeof raw!=='object')throw Error('Fitxer sense dades vàlides');
   const obj=raw as Partial<AppState> & {rotation?:Rotation;nightPatternTimes?:Record<string,string>};
@@ -451,19 +472,16 @@ function schoolForBand(date:string,childId:string,band:TimeBand):School|undefine
   if(band==='nit'||band==='sopar')return undefined;
   const weekday=(parseDate(date).getDay()+6)%7;
   const range=BAND_RANGES[band];if(!range)return undefined;
-  return state.schools.find(s=>{
-    if(!state.preferences.visibleSchools.includes(s.id))return false;
-    const year=s.years.find(y=>date>=y.startDate&&date<=y.endDate);
-    if(s.years.length&&!year)return false;
-    if(year&&(year.holidays.includes(date)||year.vacations?.some(p=>date>=p.startDate&&date<=p.endDate)))return false;
-    const group=year?.groups.find(g=>g.childIds.includes(childId));
-    if(!s.childIds.includes(childId)&&!group)return false;
+  return schoolCalendarUI?.enrollments(date,state.schools).find(({school:s,year,childIds})=>{
+    if(!state.preferences.visibleSchools.includes(s.id)||!childIds.has(childId))return false;
+    if(year.holidays.includes(date)||year.vacations.some(p=>date>=p.startDate&&date<=p.endDate))return false;
+    const group=year.groups.find(g=>g.childIds.includes(childId));
     const sessions=schoolScheduleForCalendarDay(s,year,group,childId,date);
     if(!sessions.length&&!year?.ordinaryWindow&&!s.weeklySchedule.length&&!group?.weeklySchedule.length&&!year?.reducedDays.includes(date))
       return !!group&&weekday<5&&(band==='mati'||band==='tarda');
     const covered=sessions.reduce((sum,a)=>sum+Math.max(0,Math.min(timeMinutes(a.endTime),range[1])-Math.max(timeMinutes(a.startTime),range[0])),0);
     return covered>=(range[1]-range[0])/2;
-  });
+  })?.school;
 }
 function responsibility(date:string,childId:string,band:TimeBand):Responsibility {
   const none:Responsibility={type:'none',name:'Sense assignar',color:'',source:'Sense assignació',changed:false};
@@ -485,6 +503,7 @@ function bandKey(date:string,childId:string,band:TimeBand){return `${date}|${chi
 function shortChildLabel(c:Child){return monthDayUI.childSymbol(c);}
 type SchoolCalendarItem={id:string;schoolId:string;schoolName:string;color:string;childId:string;startTime:string;endTime:string;start:number;end:number;kind:string;description:string};
 type SchoolCalendarUI={
+  enrollments:(date:string,schools:School[])=>{school:School;year:SchoolYear;childIds:Set<string>}[];
   collect:(date:string,children:Child[],schools:School[],visibleIds:string[],getSessions:typeof schoolScheduleForCalendarDay)=>SchoolCalendarItem[];
   range:(items:SchoolCalendarItem[])=>[number,number]|null;
   render:(date:string,dateLabel:string,children:Child[],activities:SchoolCalendarItem[],commonRange?:[number,number]|null,empty?:boolean,reduced?:boolean)=>string;
@@ -496,7 +515,7 @@ function schoolActivities(date:string,children:Child[],includeExtracurriculars=t
   return [...school,...extra].sort((a,b)=>a.start-b.start||a.end-b.end||a.childId.localeCompare(b.childId));
 }
 function schoolReducedDay(date:string,children:Child[]):boolean{
-  return state.schools.some(s=>state.preferences.visibleSchools.includes(s.id)&&s.years.some(y=>date>=y.startDate&&date<=y.endDate&&y.reducedDays.includes(date)&&y.groups.some(g=>g.childIds.some(id=>children.some(c=>c.id===id)))));
+  return schoolCalendarUI?.enrollments(date,state.schools).some(({school,year,childIds})=>state.preferences.visibleSchools.includes(school.id)&&year?.reducedDays.includes(date)&&children.some(c=>childIds.has(c.id)))??false;
 }
 function schoolTimeline(date:string,children:Child[],range?:[number,number]|null,empty=false):string{
   if(!children.length)return '';
@@ -519,22 +538,16 @@ const personalTimeOff=(window as Window & {personalTimeOff?:any}).personalTimeOf
 /** Presència escolar real, independent dels filtres de visualització i de l’hora de la rotació. */
 function childHasSchool(date:string,childId:string):boolean {
  const weekday=(parseDate(date).getDay()+6)%7;
- return state.schools.some(school=>{
-  const years=school.years.filter(year=>date>=year.startDate&&date<=year.endDate);
-  if(school.years.length&&!years.length)return false;
-  return (years.length?years:[undefined]).some(year=>{
-   if(year&&(year.holidays.includes(date)||year.vacations?.some(p=>date>=p.startDate&&date<=p.endDate)))return false;
-   const group=year?.groups.find(g=>g.childIds.includes(childId));
-   if(!school.childIds.includes(childId)&&!group)return false;
-   if(schoolScheduleForCalendarDay(school,year,group,childId,date).some(s=>s.startTime<s.endTime))return true;
-   // Una jornada reduïda continua sent lectiva encara que encara no tingui hores configurades.
-   if(year?.reducedDays.includes(date))return weekday<5;
-   // Sense horaris detallats, la matrícula indica presència de dilluns a divendres.
-   // Un horari individual buit explícit sí que indica absència.
-   const individual=group?.childSchedules&&Object.hasOwn(group.childSchedules,childId);
-   return !year?.ordinaryWindow&&!school.weeklySchedule.length&&!group?.weeklySchedule.length&&!individual&&weekday<5;
-  });
- });
+ return schoolCalendarUI?.enrollments(date,state.schools).some(({school,year,childIds})=>{
+  if(!childIds.has(childId)||year&&(year.holidays.includes(date)||year.vacations?.some(p=>date>=p.startDate&&date<=p.endDate)))return false;
+  const group=year?.groups.find(g=>g.childIds.includes(childId));
+  if(schoolScheduleForCalendarDay(school,year,group,childId,date).some(s=>s.startTime<s.endTime))return true;
+  // Una jornada reduïda continua sent lectiva encara que encara no tingui hores configurades.
+  if(year?.reducedDays.includes(date))return weekday<5;
+  // Sense horaris, la matrícula indica presència de dilluns a divendres.
+  const individual=group?.childSchedules&&Object.hasOwn(group.childSchedules,childId);
+  return !year?.ordinaryWindow&&!school.weeklySchedule.length&&!group?.weeklySchedule.length&&!individual&&weekday<5;
+ })??false;
 }
 function extraSlots(date:string,children:Child[]):ExtraSlot[] {
   return rotationPatterns.slots(state,date,children,state.guardians,state.preferences.visibleGuardians,childHasSchool) as ExtraSlot[];
@@ -950,11 +963,14 @@ function schoolNavButton(label:string,nav:{schoolId?:string;yearId?:string;group
 function schoolCrumb(text:string,nav:{schoolId?:string;yearId?:string;groupId?:string}={}){
  return `<button class="school-breadcrumb" type="button" data-action="school-nav" ${nav.schoolId?`data-school="${escapeHtml(nav.schoolId)}"`:''} ${nav.yearId?`data-year="${escapeHtml(nav.yearId)}"`:''}>${icon('chevronLeft',15)} ${escapeHtml(text)}</button>`;
 }
-function schoolMembershipPanel(school:School):string {
-  const base=`data-school="${escapeHtml(school.id)}"`;
-  return `<section class="card"><h2 class="section-title">Fills associats a l’escola</h2>
-    <p class="section-description">Associa els fills a l’escola sense necessitat de crear grups. Les hores de jornada s’estableixen a cada curs.</p>
-    ${state.children.map(c=>{const chosen=school.childIds.includes(c.id);return `<button type="button" class="school-child-choice ${chosen?'selected':''}" data-action="school-membership-toggle" ${base} data-child="${escapeHtml(c.id)}" aria-pressed="${chosen}"><span>${escapeHtml(c.name)}</span>${chosen?icon('check',18):icon('plus',17)}</button>`;}).join('')}
+function schoolMembershipPanel(school:School,year:SchoolYear):string {
+  const base=`data-school="${escapeHtml(school.id)}" data-year="${escapeHtml(year.id)}"`;
+  return `<section class="card"><h2 class="section-title">Matrícula del curs</h2>
+    <p class="section-description">Tria els fills que van a aquest centre durant el curs. Si un fill està en un grup classe, l’assignació es gestiona des del grup.</p>
+    ${state.children.map(c=>{
+      const group=year.groups.find(g=>g.childIds.includes(c.id)),chosen=Boolean(group||year.childIds?.includes(c.id));
+      return `<button type="button" class="school-child-choice ${chosen?'selected':''}" data-action="school-membership-toggle" ${base} data-child="${escapeHtml(c.id)}" aria-pressed="${chosen}"${group?' disabled':''}><span>${escapeHtml(c.name)}${group?`<small>${escapeHtml(group.name)}</small>`:''}</span>${chosen?icon('check',18):icon('plus',17)}</button>`;
+    }).join('')}
   </section>`;
 }
 function schoolSchedulePanel(school:School,year:SchoolYear,group:ClassGroup):string {
@@ -994,8 +1010,8 @@ function schoolsPage():string {
  <div class="school-details"><p><span class="school-color-dot" style="background:${school.color}"></span><strong>Color de l’escola</strong></p>${school.address?`<p><strong>Adreça:</strong> ${escapeHtml(school.address)}</p>`:''}${school.phone?`<p><strong>Telèfon:</strong> <a href="tel:${escapeHtml(school.phone.replace(/[^+\d]/g,''))}">${escapeHtml(school.phone)}</a></p>`:''}${!school.address&&!school.phone?'<p class="settings-note">Sense adreça ni telèfon.</p>':''}</div>
  <div class="action-row"><button class="danger-btn" data-action="school-delete" data-school="${escapeHtml(school.id)}">Suprimeix l’escola</button></div></section>
  <section class="card"><div class="panel-header"><h2 class="section-title">Cursos escolars</h2><button class="secondary-btn" data-action="year-add" data-school="${escapeHtml(school.id)}">${icon('plus',15)} Afegir curs</button></div>
- ${school.years.length?[...school.years].sort((a,b)=>b.startDate.localeCompare(a.startDate)).map(y=>`<div class="school-row">${schoolNavButton(schoolYearName(y),{schoolId:school.id,yearId:y.id})}<span class="school-meta">${shortDate(y.startDate)} – ${shortDate(y.endDate)}</span></div>`).join(''):'<div class="empty-state">Afegeix un curs escolar indicant les dates d’inici i final.</div>'}</section>${schoolMembershipPanel(school)}`;
- if(!group) return `<header class="page-heading"><div>${schoolCrumb(school.name,{schoolId:school.id})}<div class="eyebrow">${escapeHtml(school.name)}</div><h1 class="page-title">${schoolYearName(year)}</h1><p class="page-subtitle">Del ${shortDate(year.startDate)} al ${shortDate(year.endDate)}</p></div></header>
+ ${school.years.length?[...school.years].sort((a,b)=>b.startDate.localeCompare(a.startDate)).map(y=>`<div class="school-row">${schoolNavButton(schoolYearName(y),{schoolId:school.id,yearId:y.id})}<span class="school-meta">${shortDate(y.startDate)} – ${shortDate(y.endDate)}</span></div>`).join(''):'<div class="empty-state">Afegeix un curs escolar indicant les dates d’inici i final.</div>'}</section>`;
+ if(!group) return `<header class="page-heading"><div>${schoolCrumb(school.name,{schoolId:school.id})}<div class="eyebrow">${escapeHtml(school.name)}</div><h1 class="page-title">${schoolYearName(year)}</h1><p class="page-subtitle">Del ${shortDate(year.startDate)} al ${shortDate(year.endDate)}</p></div></header>${schoolMembershipPanel(school,year)}
  <section class="card"><div class="panel-header"><h2 class="section-title">Calendari escolar</h2><button class="soft-btn" data-action="year-edit" data-school="${escapeHtml(school.id)}" data-year="${escapeHtml(year.id)}">${icon('pencil',14)} Dates</button></div>
  <p class="section-description">Els festius, les vacances i els dies d’horari reduït han d’estar compresos dins del curs. Són dates concretes i no es repeteixen automàticament.</p>
  <div class="school-period"><div class="panel-header"><strong>Dies festius (${year.holidays.length})</strong><button class="secondary-btn" data-action="school-day-add" data-kind="holiday" data-school="${escapeHtml(school.id)}" data-year="${escapeHtml(year.id)}">${icon('calendar',14)} Tria dies</button></div>
@@ -1124,13 +1140,12 @@ function schoolFormMarkup():string {
 /** Festius/reducció de tots els centres en què un fill està matriculat aquell dia. */
 function schoolInfoForDay(date:string):string {
  const lines:string[]=[];
- for(const school of state.schools)for(const year of school.years){
-  if(date<year.startDate||date>year.endDate)continue;
+ for(const {school,year,childIds} of schoolCalendarUI?.enrollments(date,state.schools)??[]){
+  if(!childIds.size)continue;
   const vacations=(year.vacations??[]).filter(p=>date>=p.startDate&&date<=p.endDate);
   const dayKind=vacations.length?vacations.map(p=>p.name).join(' · '):year.holidays.includes(date)?'Festiu escolar':year.reducedDays.includes(date)?'Horari reduït':'';
   if(!dayKind)continue;
-  const ids=[...new Set([...school.childIds,...year.groups.flatMap(g=>g.childIds)])];
-  const enrolled=ids.map(id=>childById(id)?.name).filter((name):name is string=>Boolean(name));
+  const enrolled=[...childIds].map(id=>childById(id)?.name).filter((name):name is string=>Boolean(name));
   if(enrolled.length)lines.push(`<div class="school-day-notice"><strong>${escapeHtml(dayKind)}</strong> · ${escapeHtml(school.name)} (${escapeHtml(enrolled.join(', '))})</div>`);
  }
  return lines.length?`<div class="sheet-section-label">Informació escolar</div>${lines.join('')}`:'';
@@ -1550,7 +1565,14 @@ function removeChild(id:string){
   state.children=state.children.filter(x=>x.id!==id);
   for(const course of state.extracurricularCourses??[])for(const activity of course.activities)for(const group of activity.groups)group.childIds=group.childIds.filter(childId=>childId!==id);
   for(const key of Object.keys(state.nightDateTimes))if(key.endsWith('|'+id))delete state.nightDateTimes[key];
-  state.schools.forEach(s=>{s.childIds=s.childIds.filter(x=>x!==id);s.years.forEach(y=>y.groups.forEach(g=>{g.childIds=g.childIds.filter(x=>x!==id);if(g.childSchedules)delete g.childSchedules[id];if(g.reducedChildSchedules)delete g.reducedChildSchedules[id];}));});
+  for(const school of state.schools)for(const year of school.years){
+    if(year.childIds)year.childIds=year.childIds.filter(x=>x!==id);
+    for(const group of year.groups){
+      group.childIds=group.childIds.filter(x=>x!==id);
+      if(group.childSchedules)delete group.childSchedules[id];
+      if(group.reducedChildSchedules)delete group.reducedChildSchedules[id];
+    }
+  }
   Object.keys(state.overrides).forEach(key=>{if(key.endsWith(`|${id}`))delete state.overrides[key];});
   Object.keys(state.bandOverrides).forEach(key=>{if(key.split('|')[1]===id)delete state.bandOverrides[key];});
   monthDayUI.removeChild(state.daySlots,id);rotationPatterns.removeChild(state,id);dateBlocks.removePerson(state,'child',id);
@@ -1746,10 +1768,11 @@ function clickAction(button:HTMLElement){
       sheet={type:'reducedWindowForm',schoolId:button.dataset.school!,yearId:button.dataset.year!};render();break;
     }
     case 'school-membership-toggle':{
-      const school=schoolById(button.dataset.school),id=button.dataset.child??'';
-      if(!school||!childById(id))break;
-      school.childIds=school.childIds.includes(id)?school.childIds.filter(x=>x!==id):[...school.childIds,id];
-      update();notify('Fills associats a l’escola actualitzats');break;
+      const year=yearById(schoolById(button.dataset.school),button.dataset.year),id=button.dataset.child??'';
+      if(!year||!childById(id)||year.groups.some(g=>g.childIds.includes(id)))break;
+      const enrolled=year.childIds??[];
+      year.childIds=enrolled.includes(id)?enrolled.filter(x=>x!==id):[...enrolled,id];
+      update();notify('Matrícula del curs actualitzada');break;
     }
     case 'schedule-inherit':{
       const group=groupById(yearById(schoolById(button.dataset.school),button.dataset.year),button.dataset.group);
@@ -1773,7 +1796,7 @@ function clickAction(button:HTMLElement){
       const year=yearById(schoolById(button.dataset.school),button.dataset.year),group=groupById(year,button.dataset.group),id=button.dataset.child!;
       if(!year||!group||!childById(id))break;
       if(group.childIds.includes(id)){group.childIds=group.childIds.filter(x=>x!==id);if(group.childSchedules)delete group.childSchedules[id];}
-      else {year.groups.forEach(g=>{g.childIds=g.childIds.filter(x=>x!==id);if(g.childSchedules)delete g.childSchedules[id];if(g.reducedChildSchedules)delete g.reducedChildSchedules[id];});group.childIds.push(id);}
+      else {year.groups.forEach(g=>{g.childIds=g.childIds.filter(x=>x!==id);if(g.childSchedules)delete g.childSchedules[id];if(g.reducedChildSchedules)delete g.reducedChildSchedules[id];});if(year.childIds)year.childIds=year.childIds.filter(x=>x!==id);group.childIds.push(id);}
       update();notify('Assignació al grup actualitzada');break;
     }
     case 'school-delete':{
@@ -2071,7 +2094,7 @@ document.addEventListener('submit',event=>{
   if(!/^#[0-9a-f]{6}$/.test(color)){notify('Tria un color vàlid');return;}
   if(state.schools.some(s=>s.id!==school?.id&&s.color.toLowerCase()===color)){notify('Aquest color ja correspon a una altra escola');return;}
   if(school){school.name=name;school.address=get('address').slice(0,200);school.phone=get('phone').slice(0,50);school.color=color;finish('Escola actualitzada');}
-  else{const id=newId();state.schools.push({id,name,address:get('address').slice(0,200),phone:get('phone').slice(0,50),color,years:[],weeklySchedule:[],childIds:[]});schoolNav={schoolId:id};finish('Escola afegida');}
+  else{const id=newId();state.schools.push({id,name,address:get('address').slice(0,200),phone:get('phone').slice(0,50),color,years:[],weeklySchedule:[]});schoolNav={schoolId:id};finish('Escola afegida');}
   return;
  }
  if(formKind==='year'){
@@ -2082,7 +2105,7 @@ document.addEventListener('submit',event=>{
   if(year){
     if([...year.holidays,...year.reducedDays].some(d=>d<startDate||d>endDate)||(year.vacations??[]).some(p=>p.startDate<startDate||p.endDate>endDate)){notify('Hi ha dies especials fora de les noves dates. Revisa’ls abans.');return;}
     year.startDate=startDate;year.endDate=endDate;finish('Dates del curs actualitzades');
-  }else{const id=newId();school.years.push({id,startDate,endDate,holidays:[],vacations:[],reducedDays:[],groups:[]});schoolNav={schoolId:school.id,yearId:id};finish('Curs escolar afegit');}
+  }else{const id=newId();school.years.push({id,startDate,endDate,holidays:[],vacations:[],reducedDays:[],groups:[],childIds:[]});schoolNav={schoolId:school.id,yearId:id};finish('Curs escolar afegit');}
   return;
  }
  if(formKind==='group'){

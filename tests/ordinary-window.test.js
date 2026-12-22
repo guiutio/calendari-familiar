@@ -15,7 +15,7 @@ const lib=new Function('window','parseDate','clippedWeeklySchedule',resolveBlock
 );
 const session=(id,weekday,startTime,endTime,kind='classe')=>({id,weekday,startTime,endTime,kind,label:''});
 const school={id:'centre',name:'Centre',color:'#498392',childIds:['elna'],weeklySchedule:[],years:[]};
-const year={startDate:'2026-09-01',endDate:'2027-06-30',ordinaryWindow:{startTime:'08:30',endTime:'16:30'},reducedWindow:{startTime:'09:00',endTime:'13:00'},reducedDays:['2026-11-04'],holidays:['2026-11-05'],groups:[]};
+const year={childIds:['elna'],startDate:'2026-09-01',endDate:'2027-06-30',ordinaryWindow:{startTime:'08:30',endTime:'16:30'},reducedWindow:{startTime:'09:00',endTime:'13:00'},reducedDays:['2026-11-04'],holidays:['2026-11-05'],groups:[]};
 school.years=[year];
 const group1={childIds:['elna'],weeklySchedule:[session('pati',0,'10:00','10:30','pati')]};
 const group2={childIds:['blai'],weeklySchedule:[session('dinar',0,'12:00','13:30','menjador')]};

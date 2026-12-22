@@ -4,25 +4,31 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const minutes = value => {const [h,m]=value.split(':').map(Number);return h*60+m;};
   const hour = value => String(Math.floor(value / 60)).padStart(2,'0')+':00';
+  function enrollments(date,schools) {
+    const active=[];
+    for(const school of schools){
+      for(const year of school.years??[]){
+        if(date<year.startDate||date>year.endDate)continue;
+        const childIds=new Set([...(year.childIds??[]),...year.groups.flatMap(group=>group.childIds)]);
+        active.push({school,year,childIds});
+      }
+    }
+    return active;
+  }
   function collect(date,children,schools,visibleIds,getSessions) {
     const result=[];
-    for(const school of schools) {
+    for(const {school,year,childIds} of enrollments(date,schools)){
       if(!visibleIds.includes(school.id))continue;
-      const years=school.years??[];
-      const applicable=years.filter(year=>date>=year.startDate&&date<=year.endDate);
-      if(years.length&&!applicable.length)continue;
-      for(const year of applicable.length?applicable:[undefined]) {
-        if(year&&(year.holidays.includes(date)||year.vacations?.some(p=>date>=p.startDate&&date<=p.endDate)))continue;
-        for(const child of children) {
-          const group=year?.groups.find(g=>g.childIds.includes(child.id));
-          if(!(school.childIds??[]).includes(child.id)&&!group)continue;
-          for(const session of getSessions(school,year,group,child.id,date)) {
-            const start=minutes(session.startTime),end=minutes(session.endTime);
-            if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
-            result.push({id:session.id,childId:child.id,schoolId:school.id,schoolName:school.name,color:school.color,
-              startTime:session.startTime,endTime:session.endTime,start,end,
-              kind:(session.id.startsWith('__school_window__')||session.id.startsWith('__reduced_window__'))?'Jornada escolar':(types[session.kind]??types.classe),description:session.label??''});
-          }
+      if(year&&(year.holidays.includes(date)||year.vacations?.some(p=>date>=p.startDate&&date<=p.endDate)))continue;
+      for(const child of children){
+        if(!childIds.has(child.id))continue;
+        const group=year?.groups.find(g=>g.childIds.includes(child.id));
+        for(const session of getSessions(school,year,group,child.id,date)){
+          const start=minutes(session.startTime),end=minutes(session.endTime);
+          if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
+          result.push({id:session.id,childId:child.id,schoolId:school.id,schoolName:school.name,color:school.color,
+            startTime:session.startTime,endTime:session.endTime,start,end,
+            kind:(session.id.startsWith('__school_window__')||session.id.startsWith('__reduced_window__'))?'Jornada escolar':(types[session.kind]??types.classe),description:session.label??''});
         }
       }
     }
@@ -65,5 +71,5 @@
       <details class="school-timeline-details"><summary>Activitats i hores en format de llista (${activities.length})</summary><ul>${list}</ul></details>
     </section>`;
   }
-  window.schoolCalendarUI={collect,range,render};
+  window.schoolCalendarUI={enrollments,collect,range,render};
 })();

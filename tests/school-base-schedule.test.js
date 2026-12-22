@@ -24,8 +24,8 @@ test('l’activitat de grup substitueix únicament el tram ocupat',()=>{
  assert.equal(base[0].startTime,'09:00');
  assert.equal(base[0].endTime,'13:00');
 });
-test('horari ordinari disponible sense grup i sense curs',()=>{
- const school={id:'centre',name:'Centre',color:'#77aa99',childIds:['elna'],weeklySchedule:base,years:[]};
+test('horari ordinari disponible amb matrícula del curs sense grup',()=>{
+ const school={id:'centre',name:'Centre',color:'#77aa99',childIds:['elna'],weeklySchedule:base,years:[{startDate:'2026-09-01',endDate:'2027-06-30',childIds:['elna'],holidays:[],reducedDays:[],groups:[]}]};
  const children=[{id:'elna',name:'Elna'}];
  const out=collect('2026-11-02',children,[school],['centre'],resolver);
  assert.equal(out.length,1);

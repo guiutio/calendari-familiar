@@ -15,8 +15,8 @@ function setup(){
  const rotation={id:'pickup',name:'Recollida escola',startDate:'2026-10-26',length:7,startTime:'16:30',endTime:'19:30',childIds:['elna','blai'],assignments:{elna:Array(7).fill('g'),blai:Array(7).fill('g')},activeDays:Array(7).fill(true),schoolDaysOnly:true};
  const state={children,guardians,schools:[school],preferences:{visibleGuardians:['g'],visibleSchools:[]},extraRotations:[rotation],extraExceptions:{}};
  const ctx=vm.createContext({window:{},state});
- for(const file of ['school-schedule-core.js','rotation-patterns.js','rotation-editor.js','month-day-ui.js','day-timeline.js'])vm.runInContext(read(file),ctx);
- ctx.rotationPatterns=ctx.window.rotationPatterns;
+ for(const file of ['school-schedule-core.js','school-timeline.js','rotation-patterns.js','rotation-editor.js','month-day-ui.js','day-timeline.js'])vm.runInContext(read(file),ctx);
+ ctx.rotationPatterns=ctx.window.rotationPatterns;ctx.schoolCalendarUI=ctx.window.schoolCalendarUI;
  vm.runInContext(between('function localDate(', 'function initial(')+
   between('function clippedWeeklySchedule(', 'function inReducedWindow(')+
   between('function childHasSchool(', 'function monthData('),ctx);
@@ -68,7 +68,7 @@ test('una matrícula sense horaris detallats aplica els dies laborables, i un ho
  const s=setup();s.group.weeklySchedule=[];
  assert.equal(s.ctx.childHasSchool('2026-11-03','elna'),true);
  assert.equal(s.ctx.childHasSchool('2026-11-07','elna'),false);
- s.school.childIds=['blai'];assert.equal(s.ctx.childHasSchool('2026-11-03','blai'),true);
+ s.year.childIds=['blai'];assert.equal(s.ctx.childHasSchool('2026-11-03','blai'),true);
  s.school.weeklySchedule=[{id:'only',weekday:2,startTime:'09:00',endTime:'12:00'}];
  assert.equal(s.ctx.childHasSchool('2026-11-03','elna'),false);
  assert.equal(s.ctx.childHasSchool('2026-11-04','elna'),true);
