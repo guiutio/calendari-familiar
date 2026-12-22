@@ -69,7 +69,7 @@ function inReducedWindow(sessions, window) {
     return sessions.every(a => a.startTime >= window.startTime && a.endTime <= window.endTime);
 }
 const $app = document.getElementById('app');
-const APP_VERSION = '0.29.0';
+const APP_VERSION = '0.30.0';
 const TIMELINE_ZOOM_LEVELS = [25, 50, 75, 100, 125, 150];
 const FONT_SIZE_OPTIONS = ['normal', 'large', 'xlarge'];
 const FONT_SIZE_LABELS = { normal: 'Normal', large: 'Gran', xlarge: 'Molt gran' };
@@ -1386,13 +1386,13 @@ function sheetMarkup() {
         contents = workSchedule.form(state, sheet.personKey, sheet.draft);
     }
     else if (sheet?.type === 'personYear') {
-        contents = window.personalYears.yearPage(state, sheet.personKey, sheet.year);
+        contents = window.personalYears.yearPage(state, sheet.personKey, sheet.year, sheet.expandedKind);
     }
     else if (sheet?.type === 'personYearForm') {
         contents = window.personalYears.yearForm(state, sheet.personKey, sheet.year, localDate(new Date()));
     }
-    else if (sheet?.type === 'personVacationComment') {
-        contents = window.personalYears.commentForm(state, sheet.personKey, sheet.year, sheet.date);
+    else if (sheet?.type === 'personDayComment') {
+        contents = window.personalYears.commentForm(state, sheet.personKey, sheet.year, sheet.kind, sheet.date);
     }
     else if (sheet?.type === 'personDays') {
         contents = window.personalYears.picker(state, sheet);
@@ -2853,17 +2853,17 @@ document.addEventListener('submit', event => {
         notify('Rotació de feina desada');
         return;
     }
-    if (form.dataset.personVacationCommentForm) {
+    if (form.dataset.personDayCommentForm) {
         event.preventDefault();
-        if (sheet?.type !== 'personVacationComment')
+        if (sheet?.type !== 'personDayComment')
             return;
-        const { personKey, year, date } = sheet, comment = String(new FormData(form).get('comment') ?? '');
-        const error = window.personalYears.saveComment(state, personKey, year, date, comment);
+        const { personKey, year, kind, date } = sheet, comment = String(new FormData(form).get('comment') ?? '');
+        const error = window.personalYears.saveComment(state, personKey, year, kind, date, comment);
         if (error) {
             notify(error);
             return;
         }
-        sheet = { type: 'personYear', personKey, year };
+        sheet = { type: 'personYear', personKey, year, expandedKind: kind };
         update();
         notify(comment.trim() ? 'Comentari desat' : 'Comentari esborrat');
         return;

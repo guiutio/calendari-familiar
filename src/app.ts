@@ -85,7 +85,8 @@ function inReducedWindow(sessions:WeeklySession[],window:ReducedWindow):boolean{
 type WorkShift = {startTime:string;endTime:string};
 type WorkRotation = {id:string;name:string;startDate:string;endDate?:string;weeks:number;days:WorkShift[][]};
 type WorkDraft = WorkRotation & {week:number};
-type PersonCalendarYear={year:number;vacationAllowance:number|null;others:string[];vacationComments?:Record<string,string>};
+type PersonalDayKind='holiday'|'vacation'|'other';
+type PersonCalendarYear={year:number;vacationAllowance:number|null;others:string[];vacationComments?:Record<string,string>;holidayComments?:Record<string,string>;otherComments?:Record<string,string>};
 type PersonTimeOff = {years?:PersonCalendarYear[];otherColor?:string;workRotations?:WorkRotation[];holidayColor?:string;vacationColor?:string;holidays:string[];vacations:SchoolVacation[]};
 type CalendarFilterPreferences=Pick<Preferences,'visibleChildren'|'visibleGuardians'|'visibleSchools'|'visibleBands'|'visibleTimeOffPeople'|'showExtracurriculars'|'showHolyWeek'|'showWorkSchedules'|'showPersonalHolidays'|'showPersonalVacations'|'showPersonalOthers'>;
 type Preferences = { showPersonalOthers?:boolean; filterViews?:Partial<Record<CalendarView,CalendarFilterPreferences>>; showExtracurriculars:boolean; showHolyWeek:boolean;showWorkSchedules:boolean;mePerson:string;visibleTimeOffPeople:string[];showPersonalHolidays:boolean;showPersonalVacations:boolean; visibleChildren: string[]; visibleGuardians: string[]; visibleSchools: string[]; visibleBands:TimeBand[]; theme: ThemeMode; fontSize: FontSize; timelineZoom:number; timelineZooms:{day:number;week:number} };
@@ -101,10 +102,10 @@ type ExtracurricularNav={courseId?:string;activityId?:string;groupId?:string};
 type ExtracurricularEditor=ExtracurricularNav & {kind:'course'|'activity'|'group'|'session';sessionId?:string};
 type AppState = { dateEdits?:Record<string,any>; extracurricularCourses:ExtracurricularCourse[]; version: number; personTimeOff:Record<string,PersonTimeOff>; children: Child[]; guardians: Guardian[]; overrides: Record<string,string>; bandOverrides:Record<string,string>; daySlots:Record<string,DaySlot[]>; preferences: Preferences; schools:School[];nightDateTimes:Record<string,string>;extraRotations:ExtraRotation[];extraExceptions:Record<string,ExtraException> };
 type Tab = 'extracurricular' | 'calendar' | 'rotation' | 'schools' | 'people' | 'settings' | 'general';
-type Sheet = {type:'personVacationComment';personKey:string;year:number;date:string}|{type:'personYear';personKey:string;year:number}|{type:'personYearForm';personKey:string;year?:number}|{type:'personDays';personKey:string;year:number;kind:'holiday'|'vacation'|'other';month:string;dates:string[]}|{type:'sharedBlock';date:string;members:{childId:string;sourceId:string}[]}|{type:'dateBlock';date:string;childId:string;sourceId:string;origin?:'day'|'extracurricular'}|{type:'extracurricular';editor:ExtracurricularEditor}|{type:'rotationType'}|{type:'personDetails';personKey:string}|{type:'personWork';personKey:string;draft:WorkDraft}|{type:'personHolidays';personKey:string;month:string;dates:string[]}|{type:'personVacation';personKey:string;periodId?:string}|{ type:'filters' } | { type:'zoom' } | { type:'legend' } | { type:'dayEdit'; date:string } | { type:'day'; date:string } | {type:'daySlotForm';date:string;childId:string;slotId?:string} | {type:'bandEdit';date:string;childId:string;band:TimeBand;viewDate?:string} | {type:'extraCell';rotationId:string;childId:string;index:number} | {type:'extraWeek';rotationId:string;childId:string;week:number} | {type:'extraDate';rotationId:string;childId:string;date:string} | {type:'schoolForm';schoolId?:string} | {type:'yearForm';schoolId:string;yearId?:string} | {type:'groupForm';schoolId:string;yearId:string;groupId?:string} | {type:'schoolVacationForm';schoolId:string;yearId:string;vacationId?:string} | {type:'schoolDayForm';schoolId:string;yearId:string;kind:'holiday'|'reduced';month:string;dates:string[]} | {type:'reducedWindowForm';schoolId:string;yearId:string} | {type:'ordinaryWindowForm';schoolId:string;yearId:string} | {type:'scheduleForm';schoolId:string;yearId:string;groupId:string;childId?:string;sessionId?:string;mode?:ScheduleMode} | {type:'schoolActivity';date:string;childId:string;schoolId:string;sessionId:string} | null;
+type Sheet = {type:'personDayComment';personKey:string;year:number;kind:PersonalDayKind;date:string}|{type:'personYear';personKey:string;year:number;expandedKind?:PersonalDayKind}|{type:'personYearForm';personKey:string;year?:number}|{type:'personDays';personKey:string;year:number;kind:PersonalDayKind;month:string;dates:string[]}|{type:'sharedBlock';date:string;members:{childId:string;sourceId:string}[]}|{type:'dateBlock';date:string;childId:string;sourceId:string;origin?:'day'|'extracurricular'}|{type:'extracurricular';editor:ExtracurricularEditor}|{type:'rotationType'}|{type:'personDetails';personKey:string}|{type:'personWork';personKey:string;draft:WorkDraft}|{type:'personHolidays';personKey:string;month:string;dates:string[]}|{type:'personVacation';personKey:string;periodId?:string}|{ type:'filters' } | { type:'zoom' } | { type:'legend' } | { type:'dayEdit'; date:string } | { type:'day'; date:string } | {type:'daySlotForm';date:string;childId:string;slotId?:string} | {type:'bandEdit';date:string;childId:string;band:TimeBand;viewDate?:string} | {type:'extraCell';rotationId:string;childId:string;index:number} | {type:'extraWeek';rotationId:string;childId:string;week:number} | {type:'extraDate';rotationId:string;childId:string;date:string} | {type:'schoolForm';schoolId?:string} | {type:'yearForm';schoolId:string;yearId?:string} | {type:'groupForm';schoolId:string;yearId:string;groupId?:string} | {type:'schoolVacationForm';schoolId:string;yearId:string;vacationId?:string} | {type:'schoolDayForm';schoolId:string;yearId:string;kind:'holiday'|'reduced';month:string;dates:string[]} | {type:'reducedWindowForm';schoolId:string;yearId:string} | {type:'ordinaryWindowForm';schoolId:string;yearId:string} | {type:'scheduleForm';schoolId:string;yearId:string;groupId:string;childId?:string;sessionId?:string;mode?:ScheduleMode} | {type:'schoolActivity';date:string;childId:string;schoolId:string;sessionId:string} | null;
 
 const $app = document.getElementById('app')!;
-const APP_VERSION = '0.29.0';
+const APP_VERSION = '0.30.0';
 const TIMELINE_ZOOM_LEVELS:readonly number[]=[25,50,75,100,125,150];
 const FONT_SIZE_OPTIONS:readonly FontSize[]=['normal','large','xlarge'];
 const FONT_SIZE_LABELS:Record<FontSize,string>={normal:'Normal',large:'Gran',xlarge:'Molt gran'};
@@ -1210,11 +1211,11 @@ function sheetMarkup(){
   } else if(sheet?.type==='personDetails'){contents=personDetails(sheet.personKey);
   } else if(sheet?.type==='personWork'){contents=workSchedule.form(state,sheet.personKey,sheet.draft);
   } else if(sheet?.type==='personYear'){
-    contents=(window as Window & {personalYears?:any}).personalYears.yearPage(state,sheet.personKey,sheet.year);
+    contents=(window as Window & {personalYears?:any}).personalYears.yearPage(state,sheet.personKey,sheet.year,sheet.expandedKind);
   } else if(sheet?.type==='personYearForm'){
     contents=(window as Window & {personalYears?:any}).personalYears.yearForm(state,sheet.personKey,sheet.year,localDate(new Date()));
-  } else if(sheet?.type==='personVacationComment'){
-    contents=(window as Window & {personalYears?:any}).personalYears.commentForm(state,sheet.personKey,sheet.year,sheet.date);
+  } else if(sheet?.type==='personDayComment'){
+    contents=(window as Window & {personalYears?:any}).personalYears.commentForm(state,sheet.personKey,sheet.year,sheet.kind,sheet.date);
   } else if(sheet?.type==='personDays'){
     contents=(window as Window & {personalYears?:any}).personalYears.picker(state,sheet);
   } else if(sheet?.type==='personHolidays'){contents=personalTimeOff.holidayPicker(state,sheet);
@@ -1962,12 +1963,12 @@ document.addEventListener('submit',event=>{
     const key=sheet.personKey,error=workSchedule.save(state,key,sheet.draft,newId);
     if(error){notify(error);return;}sheet={type:'personDetails',personKey:key};update();notify('Rotació de feina desada');return;
   }
-  if(form.dataset.personVacationCommentForm){
-    event.preventDefault();if(sheet?.type!=='personVacationComment')return;
-    const {personKey,year,date}=sheet,comment=String(new FormData(form).get('comment')??'');
-    const error=(window as Window & {personalYears?:any}).personalYears.saveComment(state,personKey,year,date,comment);
+  if(form.dataset.personDayCommentForm){
+    event.preventDefault();if(sheet?.type!=='personDayComment')return;
+    const {personKey,year,kind,date}=sheet,comment=String(new FormData(form).get('comment')??'');
+    const error=(window as Window & {personalYears?:any}).personalYears.saveComment(state,personKey,year,kind,date,comment);
     if(error){notify(error);return;}
-    sheet={type:'personYear',personKey,year};update();notify(comment.trim()?'Comentari desat':'Comentari esborrat');return;
+    sheet={type:'personYear',personKey,year,expandedKind:kind};update();notify(comment.trim()?'Comentari desat':'Comentari esborrat');return;
   }
   if(form.dataset.personYearForm){
     event.preventDefault();const key=form.dataset.person??'',original=form.dataset.year===undefined?undefined:Number(form.dataset.year),values=new FormData(form);

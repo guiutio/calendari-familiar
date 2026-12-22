@@ -98,21 +98,21 @@ test('la integració real obre un any, desa la quota, selecciona dies i torna al
 
 test('els comentaris s’assignen a un dia concret de vacances i es conserven en editar l’any i en JSON',()=>{
  const s=setup();s.year(2026,1);s.year(2027,3);s.days('vacation',['2026-12-31']);s.days('vacation',['2027-01-01'],2027);
- assert.equal(s.api.saveComment(s.state,s.key,2026,'2026-12-31','  <viatge>\nConfirmat  '),'');
- assert.equal(s.api.saveComment(s.state,s.key,2027,'2027-01-01','Tornada'),'');
+ assert.equal(s.api.saveComment(s.state,s.key,2026,'vacation','2026-12-31','  <viatge>\nConfirmat  '),'');
+ assert.equal(s.api.saveComment(s.state,s.key,2027,'vacation','2027-01-01','Tornada'),'');
  assert.equal(s.api.used(s.state,s.key,2026),1);assert.equal(s.api.used(s.state,s.key,2027),1);
  assert.equal(s.year(2026,1),'');assert.equal(s.days('holiday',['2026-12-25']),'');
  const stored=plain(s.state.personTimeOff);assert.deepEqual(plain(s.personal.clean(stored,s.state.children,s.state.guardians)),stored);
  assert.match(s.api.yearPage(s.state,s.key,2026),/&lt;viatge&gt;\nConfirmat/);
- assert.match(s.api.commentForm(s.state,s.key,2026,'2026-12-31'),/textarea[^>]*name="comment"[^>]*>&lt;viatge&gt;/);
- assert.equal(s.click('person-days-comment',null,{year:'2026',date:'2026-12-31'}).sheet.type,'personVacationComment');
- assert.ok(s.api.saveComment(s.state,s.key,2026,'2026-12-30','Sense vacances'));
- assert.ok(s.api.saveComment(s.state,s.key,2026,'2027-01-01','Any incorrecte'));
- assert.ok(s.api.saveComment(s.state,s.key,2026,'2026-12-31','a'.repeat(501)));
+ assert.match(s.api.commentForm(s.state,s.key,2026,'vacation','2026-12-31'),/textarea[^>]*name="comment"[^>]*>&lt;viatge&gt;/);
+ assert.equal(s.click('person-days-comment',null,{year:'2026',kind:'vacation',date:'2026-12-31'}).sheet.type,'personDayComment');
+ assert.ok(s.api.saveComment(s.state,s.key,2026,'vacation','2026-12-30','Sense vacances'));
+ assert.ok(s.api.saveComment(s.state,s.key,2026,'vacation','2027-01-01','Any incorrecte'));
+ assert.ok(s.api.saveComment(s.state,s.key,2026,'vacation','2026-12-31','a'.repeat(501)));
  assert.deepEqual(plain(s.state.personTimeOff),stored);
- assert.equal(s.api.saveComment(s.state,s.key,2026,'2026-12-31',''),'');
+ assert.equal(s.api.saveComment(s.state,s.key,2026,'vacation','2026-12-31',''),'');
  assert.deepEqual(plain(s.api.get(s.state,s.key,2026).vacationComments),{});
- assert.equal(s.api.saveComment(s.state,s.key,2026,'2026-12-31','Canviat'),'');s.days('vacation',[]);
+ assert.equal(s.api.saveComment(s.state,s.key,2026,'vacation','2026-12-31','Canviat'),'');s.days('vacation',[]);
  assert.deepEqual(plain(s.api.get(s.state,s.key,2026).vacationComments),{});
  assert.deepEqual(plain(s.api.get(s.state,s.key,2027).vacationComments),{'2027-01-01':'Tornada'});
 });
@@ -123,4 +123,45 @@ test('les altres absències es marquen en violeta encara que no hi hagi horari o
  const marks=s.personal.marks(entries,'2026-11-07','2026-11-01','2026-11-30');
  assert.equal(marks.items[0].kind,'other');assert.equal(marks.items[0].color,'#8e55aa');
  s.state.preferences.showPersonalOthers=false;assert.equal(s.personal.visibleEntries(s.state).length,0);
+});
+
+test('la mateixa data pot tenir un comentari independent per categoria i es conserven en JSON',()=>{
+ const s=setup(),date='2026-06-02';s.year(2026,1);
+ for(const kind of ['holiday','vacation','other']){
+  assert.equal(s.days(kind,[date]),'');
+  assert.equal(s.api.saveComment(s.state,s.key,2026,kind,date,'Nota '+kind),'');
+  assert.match(s.api.commentForm(s.state,s.key,2026,kind,date),new RegExp('>Nota '+kind+'</textarea>'));
+ }
+ assert.equal(s.api.used(s.state,s.key,2026),1);
+ const stored=plain(s.state.personTimeOff);
+ assert.deepEqual(plain(s.personal.clean(stored,s.state.children,s.state.guardians)),stored);
+ const invalid=plain(stored);invalid[s.key].years[0].otherComments={'2027-01-01':'Any incorrecte'};
+ assert.throws(()=>s.personal.clean(invalid,s.state.children,s.state.guardians),/Comentari/);
+ assert.equal(s.days('holiday',[]),'');
+ const year=s.api.get(s.state,s.key,2026);
+ assert.deepEqual(plain(year.holidayComments),{});
+ assert.equal(year.vacationComments[date],'Nota vacation');assert.equal(year.otherComments[date],'Nota other');
+ assert.ok(s.api.saveComment(s.state,s.key,2026,'holiday',date,'Sense festiu'));
+});
+
+test('les llistes de cada categoria són plegades en obrir l’any i es reobre la del comentari editat',()=>{
+ const s=setup(),date='2026-06-02';s.year(2026,1);
+ for(const kind of ['holiday','vacation','other'])s.days(kind,[date]);
+ const page=s.api.yearPage(s.state,s.key,2026);
+ for(const kind of ['holiday','vacation','other']){
+  assert.match(page,new RegExp(`<details class="personal-day-list" data-kind="${kind}">\\s*<summary`));
+ }
+ assert.equal((page.match(/<summary/g)||[]).length,3);
+ const draft=s.click('person-days-comment',null,{year:'2026',kind:'other',date}).sheet;
+ const cancel=s.click('person-days-comment-cancel',draft).sheet;
+ assert.equal(cancel.expandedKind,'other');
+ const restored=s.api.yearPage(s.state,s.key,cancel.year,cancel.expandedKind);
+ assert.deepEqual([...restored.matchAll(/<details class="personal-day-list" data-kind="([^"]+)" open>/g)].map(m=>m[1]),['other']);
+ const app=read('app.js'),a=app.indexOf('if (form.dataset.personDayCommentForm)'),b=app.indexOf('if (form.dataset.personYearForm)',a);
+ Object.assign(s.ctx,{state:s.state,sheet:draft,notify:()=>{},update:()=>{},FormData:class{get(){return 'Comentari desat';}}});
+ vm.runInContext('function submitComment(form,event){'+app.slice(a,b)+'}',s.ctx);
+ s.ctx.submitComment({dataset:{personDayCommentForm:'true'}},{preventDefault(){}});
+ assert.equal(s.ctx.sheet.expandedKind,'other');
+ assert.equal(s.api.get(s.state,s.key,2026).otherComments[date],'Comentari desat');
+ assert.equal(s.api.get(s.state,s.key,2026).vacationComments[date],undefined);
 });

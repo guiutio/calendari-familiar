@@ -1260,4 +1260,7 @@ input::-webkit-datetime-edit {min-width:0;max-width:100%;padding:0;}
 .personal-year-budget p {margin:6px 0 0;}
 .personal-year-colors {display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;}
 .personal-year-color {display:flex;align-items:center;gap:7px;}
-.person-vacation-comment {white-space:pre-wrap;overflow-wrap:anywhere;}
+.person-day-comment {white-space:pre-wrap;overflow-wrap:anywhere;}
+.personal-day-list > summary {cursor:pointer;color:var(--text-secondary);padding:5px 0;}
+.personal-day-list > summary:focus-visible {outline:2px solid var(--accent);outline-offset:3px;}
+.person-day-comment-form textarea {width:100%;resize:vertical;font:inherit;background:var(--field-background);color:var(--text-primary);border:1px solid var(--separator);border-radius:8px;padding:10px;}

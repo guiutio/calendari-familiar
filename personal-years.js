@@ -12,6 +12,8 @@
  const fmt=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
  const MAX_COMMENT_LENGTH=500;
  const kinds={holiday:'Festius',vacation:'Vacances',other:'Altres absències'};
+ const dayLists={holiday:'holidays',vacation:'vacations',other:'others'};
+ const commentField=kind=>kind+'Comments';
  const profile=(s,k,y)=>(data(s,k).years??[]).find(p=>p.year===y);
  const unique=dates=>[...new Set(dates)].sort();
  function years(s,k){
@@ -28,18 +30,23 @@
  function get(s,k,y){
   const current=data(s,k),p=profile(s,k,y),vacations=[];
   for(const r of vacationRanges(current,y))for(let n=ordinal(r.startDate);n<=ordinal(r.endDate);n++)vacations.push(date(n));
-  return {year:y,vacationAllowance:p?.vacationAllowance??null,holidays:current.holidays.filter(d=>yearOf(d)===y),vacations,others:p?.others??[],vacationComments:p?.vacationComments??{}};
+  return {year:y,vacationAllowance:p?.vacationAllowance??null,holidays:current.holidays.filter(d=>yearOf(d)===y),vacations,others:p?.others??[],vacationComments:p?.vacationComments??{},holidayComments:p?.holidayComments??{},otherComments:p?.otherComments??{}};
  }
  function cleanYears(raw){
   if(!Array.isArray(raw)||raw.length>1000)throw Error('Anys del calendari personal incorrectes');
   const seen=new Set();return raw.map(p=>{
    if(!p||!yearOK(p.year)||seen.has(p.year)||(p.vacationAllowance!==null&&(!Number.isInteger(p.vacationAllowance)||p.vacationAllowance<0||p.vacationAllowance>366))||!Array.isArray(p.others)||p.others.length>366||p.others.some(d=>!valid(d)||yearOf(d)!==p.year))throw Error('Any del calendari personal incorrecte');
-   const comments=p.vacationComments;
-   if(comments!==undefined&&(!comments||typeof comments!=='object'||Array.isArray(comments)||Object.keys(comments).length>366))throw Error('Comentaris de vacances incorrectes');
-   const entries=Object.entries(comments??{});
-   if(entries.some(([d,value])=>!valid(d)||yearOf(d)!==p.year||typeof value!=='string'||value.length>MAX_COMMENT_LENGTH))throw Error('Comentari de vacances incorrecte');
+   const year={year:p.year,vacationAllowance:p.vacationAllowance,others:unique(p.others)};
+   for(const kind of Object.keys(kinds)){
+    const field=commentField(kind), comments=p[field];
+    if(comments===undefined)continue;
+    if(!comments||typeof comments!=='object'||Array.isArray(comments)||Object.keys(comments).length>366)throw Error('Comentaris de dies incorrectes');
+    const entries=Object.entries(comments);
+    if(entries.some(([d,value])=>!valid(d)||yearOf(d)!==p.year||typeof value!=='string'||value.length>MAX_COMMENT_LENGTH))throw Error('Comentari de dia incorrecte');
+    year[field]=Object.fromEntries(entries.map(([d,value])=>[d,value.trim()]).filter(([,value])=>value));
+   }
    seen.add(p.year);
-   return {year:p.year,vacationAllowance:p.vacationAllowance,others:unique(p.others),...(comments===undefined?{}:{vacationComments:Object.fromEntries(entries.filter(([,value])=>value.trim()).map(([d,value])=>[d,value.trim()]))})};
+   return year;
   }).sort((a,b)=>b.year-a.year);
  }
  function validate(current){
@@ -93,28 +100,33 @@
    next.holidays=unique([...current.holidays.filter(d=>yearOf(d)!==y),...dates]);if(next.holidays.length>5000)return 'Hi ha massa festius personals';
   }
   const year={...profile(s,k,y),year:y,vacationAllowance:p.vacationAllowance,others:kind==='other'?dates:[...p.others]};
-  if(kind==='vacation'&&year.vacationComments){
+  const field=commentField(kind);
+  if(year[field]){
    const selected=new Set(dates);
-   year.vacationComments=Object.fromEntries(Object.entries(year.vacationComments).filter(([date])=>selected.has(date)));
+   year[field]=Object.fromEntries(Object.entries(year[field]).filter(([date])=>selected.has(date)));
   }
   next.years=[...(current.years??[]).filter(p=>p.year!==y),year].sort((a,b)=>b.year-a.year);
   if(next.years.length>1000)return 'No es poden afegir més anys';
   commit(s,k,next);return '';
  }
- function saveComment(s,k,y,date,value){
-  if(!person(s,k)||!yearOK(y)||!valid(date)||yearOf(date)!==y||!get(s,k,y).vacations.includes(date))return 'Aquest dia de vacances ja no està disponible';
+ function saveComment(s,k,y,kind,date,value){
+  if(!person(s,k)||!yearOK(y)||!valid(date)||yearOf(date)!==y||!Object.hasOwn(kinds,kind)||!get(s,k,y)[dayLists[kind]].includes(date))return 'Aquest dia ja no està disponible';
   if(typeof value!=='string'||value.length>MAX_COMMENT_LENGTH)return `El comentari pot tenir fins a ${MAX_COMMENT_LENGTH} caràcters`;
-  const current=data(s,k),p=profile(s,k,y),vacationComments={...p?.vacationComments};
+  const current=data(s,k),p=profile(s,k,y),field=commentField(kind),comments={...p?.[field]};
   const comment=value.trim();
-  if(comment)vacationComments[date]=comment;else delete vacationComments[date];
-  const years=[...(current.years??[]).filter(p=>p.year!==y),{vacationAllowance:null,others:[],...p,year:y,vacationComments}].sort((a,b)=>b.year-a.year);
+  if(comment)comments[date]=comment;else delete comments[date];
+  const years=[...(current.years??[]).filter(p=>p.year!==y),{vacationAllowance:null,others:[],...p,year:y,[field]:comments}].sort((a,b)=>b.year-a.year);
   if(years.length>1000)return 'No es poden afegir més anys';
   commit(s,k,{...current,years});return '';
  }
- function commentForm(s,k,y,date){
+ function commentForm(s,k,y,kind,date){
   const p=person(s,k),item=get(s,k,y);
-  if(!p||!item.vacations.includes(date))return '';
-  return heading('Comentari de vacances',p.name+' · '+fmt(date))+`<form data-person-vacation-comment-form="true"><div class="field"><label for="person-vacation-comment">Comentari (opcional)</label><textarea id="person-vacation-comment" name="comment" rows="4" maxlength="${MAX_COMMENT_LENGTH}">${esc(item.vacationComments[date]??'')}</textarea></div><div class="action-row"><button type="submit" class="primary-btn">Desa el comentari</button><button type="button" class="soft-btn" data-action="person-year-open" ${identity(k,y)}>Cancel·la</button></div></form>`;
+  if(!p||!Object.hasOwn(kinds,kind)||!item[dayLists[kind]].includes(date))return '';
+  const title={holiday:'Comentari del festiu',vacation:'Comentari de vacances',other:'Comentari de l’absència'}[kind];
+  return heading(title,p.name+' · '+fmt(date))+`<form class="person-day-comment-form" data-person-day-comment-form="true">
+   <div class="field"><label for="person-day-comment">Comentari (opcional)</label><textarea id="person-day-comment" name="comment" rows="4" maxlength="${MAX_COMMENT_LENGTH}">${esc(item[commentField(kind)][date]??'')}</textarea></div>
+   <div class="action-row"><button type="submit" class="primary-btn">Desa el comentari</button><button type="button" class="soft-btn" data-action="person-days-comment-cancel" ${identity(k,y)}>Cancel·la</button></div>
+  </form>`;
  }
  function removeYear(s,k,y,newId){
   if(!person(s,k)||!yearOK(y)||!years(s,k).includes(y))return false;
@@ -129,16 +141,34 @@
   const list=years(s,k),colors=Object.entries(kinds).map(([kind,label])=>`<label class="personal-year-color"><input class="color-input" type="color" value="${window.personalTimeOff.color(s,k,kind)}" data-action="person-off-color" data-person="${esc(k)}" data-kind="${kind}" aria-label="Color de ${label.toLowerCase()} de ${esc(p.name)}">${label}</label>`).join('');
   return (window.workSchedule?.listMarkup(s,k)??'')+`<div class="school-period"><div class="panel-header"><strong>Calendaris anuals</strong><button type="button" class="secondary-btn" data-action="person-year-add" data-person="${esc(k)}">+ Any</button></div>${list.length?`<ol class="people-list" aria-label="Anys del calendari personal, de més recent a més antic">${list.map(y=>{const n=used(s,k,y),limit=profile(s,k,y)?.vacationAllowance;return `<li class="person-list-row"><button type="button" class="person-list-open" data-action="person-year-open" ${identity(k,y)}><span class="person-list-name">${y}<small>${daysLabel(n)} de vacances${limit==null?' · límit pendent de definir':' · '+(limit-n)+' per assignar'}</small></span><span aria-hidden="true">›</span></button></li>`;}).join('')}</ol>`:'<p class="settings-note">Afegeix un any per gestionar festius, vacances i altres absències.</p>'}</div><div class="school-period"><strong>Colors del calendari</strong><div class="personal-year-colors">${colors}</div><p class="settings-note">S’apliquen als contorns de tots els anys.</p></div>`;
  }
- function vacationRows(k,y,dates,comments){
-  return `<ul class="people-list">${dates.map(date=>{
-   const comment=comments[date];
-   return `<li class="person-list-row"><button type="button" class="person-list-open" data-action="person-days-comment" ${identity(k,y)} data-date="${date}"><span class="person-list-name">${fmt(date)}<small class="person-vacation-comment">${comment?esc(comment):'Afegeix un comentari'}</small></span><span aria-hidden="true">›</span></button><button type="button" class="delete-icon" data-action="person-days-remove" ${identity(k,y)} data-kind="vacation" data-date="${date}" aria-label="Suprimeix el dia de vacances del ${fmt(date)}">×</button></li>`;
-  }).join('')}</ul>`;
+ function daySection(key,year,kind,item,expanded){
+  const label=kinds[kind], dates=item[dayLists[kind]], comments=item[commentField(kind)];
+  const attrs=identity(key,year)+` data-kind="${kind}"`;
+  const selectLabel=kind==='other'?'Tria altres absències':'Tria dies de '+label.toLowerCase();
+  const list=dates.map(date=>{
+   const comment=comments[date], dayLabel=fmt(date);
+   return `<li class="person-list-row">
+    <button type="button" class="person-list-open" data-action="person-days-comment" ${attrs} data-date="${date}"><span class="person-list-name">${dayLabel}<small class="person-day-comment">${comment?esc(comment):'Afegeix un comentari'}</small></span><span aria-hidden="true">›</span></button>
+    <button type="button" class="delete-icon" data-action="person-days-remove" ${attrs} data-date="${date}" aria-label="Suprimeix ${dayLabel} de ${label.toLowerCase()}">×</button>
+   </li>`;
+  }).join('');
+  return `<section class="school-period personal-day-section">
+   <div class="panel-header"><strong>${label} (${dates.length})</strong><button type="button" class="secondary-btn" data-action="person-days-open" ${attrs} aria-label="${selectLabel}">Tria dies</button></div>
+   ${dates.length?`<details class="personal-day-list" data-kind="${kind}"${expanded?' open':''}>
+    <summary aria-label="Llista de dies de ${label.toLowerCase()}">Llista de dies</summary><ul class="people-list">${list}</ul>
+   </details>`:''}
+  </section>`;
  }
- function yearPage(s,k,y){
+ function yearPage(s,k,y,expandedKind){
   const p=person(s,k);if(!p||!years(s,k).includes(y))return '';
-  const d=get(s,k,y),n=d.vacations.length,remaining=d.vacationAllowance===null?null:d.vacationAllowance-n;
-  return heading(String(y),p.name)+`<div class="action-row"><button type="button" class="soft-btn" data-action="person-year-back" data-person="${esc(k)}">‹ Persona</button><button type="button" class="soft-btn" data-action="person-year-edit" ${identity(k,y)}>Edita l’any</button></div><div class="personal-year-budget" role="status">${remaining===null?`<strong>${daysLabel(n)} de vacances assignats</strong><p>Defineix el límit anual abans d’afegir-ne més.</p>`:`<strong>${daysLabel(remaining)} de vacances per assignar</strong><p>${n} ${n===1?'assignat':'assignats'} de ${daysLabel(d.vacationAllowance)} ${d.vacationAllowance===1?'anual':'anuals'}.</p>`}<p class="settings-note">Cada dia marcat com a vacances compta un dia, també els caps de setmana. «Altres absències» no resta dies de vacances.</p></div>${Object.entries(kinds).map(([kind,label])=>{const days=kind==='holiday'?d.holidays:kind==='vacation'?d.vacations:d.others;return `<div class="school-period"><div class="panel-header"><strong>${label} (${days.length})</strong><button type="button" class="secondary-btn" data-action="person-days-open" ${identity(k,y)} data-kind="${kind}" aria-label="${kind==='other'?'Tria altres absències':'Tria dies de '+label.toLowerCase()}">Tria dies</button></div>${kind==='other'?'<p class="settings-note">Baixa laboral, ajust de conveni o altres absències.</p>':''}${kind==='vacation'&&days.length?vacationRows(k,y,days,d.vacationComments):`<div class="school-day-list">${days.map(date=>`<span class="school-day-pill">${fmt(date)}<button type="button" data-action="person-days-remove" ${identity(k,y)} data-kind="${kind}" data-date="${date}" aria-label="Suprimeix ${fmt(date)} de ${label.toLowerCase()}">×</button></span>`).join('')||'<p class="settings-note">Encara no hi ha dies assignats.</p>'}</div>`}</div>`;}).join('')}`;
+  const item=get(s,k,y),assigned=item.vacations.length;
+  const remaining=item.vacationAllowance===null?null:item.vacationAllowance-assigned;
+  const balance=remaining===null
+   ?`<strong>${daysLabel(assigned)} de vacances assignats</strong><p>Defineix el límit anual abans d’afegir-ne més.</p>`
+   :`<strong>${daysLabel(remaining)} de vacances per assignar</strong><p>${assigned} ${assigned===1?'assignat':'assignats'} de ${daysLabel(item.vacationAllowance)} ${item.vacationAllowance===1?'anual':'anuals'}.</p>`;
+  return heading(String(y),p.name)+`<div class="action-row"><button type="button" class="soft-btn" data-action="person-year-back" data-person="${esc(k)}">‹ Persona</button><button type="button" class="soft-btn" data-action="person-year-edit" ${identity(k,y)}>Edita l’any</button></div>
+   <div class="personal-year-budget" role="status">${balance}<p class="settings-note">Cada dia marcat com a vacances compta un dia, també els caps de setmana.</p></div>
+   ${Object.keys(kinds).map(kind=>daySection(k,y,kind,item,kind===expandedKind)).join('')}`;
  }
  function yearForm(s,k,y,today){
   const p=person(s,k);if(!p)return '';const old=y!==undefined,d=old?get(s,k,y):null;
@@ -165,14 +195,21 @@
    if(!confirm(`Vols eliminar els festius, vacances i altres absències de ${y} d’aquesta persona?`))return null;
    return removeYear(s,key,y,newId)?{sheet:{type:'personDetails',personKey:key},changed:true,message:'Any eliminat'}:null;
   }
-  if(action==='person-days-comment'&&get(s,key,y).vacations.includes(d.date))return {sheet:{type:'personVacationComment',personKey:key,year:y,date:d.date}};
+  if(action==='person-days-comment'){
+   const kind=d.kind;
+   if(!Object.hasOwn(kinds,kind)||!get(s,key,y)[dayLists[kind]].includes(d.date))return null;
+   return {sheet:{type:'personDayComment',personKey:key,year:y,kind,date:d.date}};
+  }
+  if(action==='person-days-comment-cancel'&&sheet?.type==='personDayComment'){
+   return {sheet:{type:'personYear',personKey:key,year:y,expandedKind:sheet.kind}};
+  }
   if(action==='person-days-open'){
    const kind=d.kind;if(!Object.hasOwn(kinds,kind))return null;const item=get(s,key,y);
-   return {sheet:{type:'personDays',personKey:key,year:y,kind,month:yearOf(today)===y?today.slice(0,7):stamp(y)+'-01',dates:[...(kind==='holiday'?item.holidays:kind==='vacation'?item.vacations:item.others)]}};
+   return {sheet:{type:'personDays',personKey:key,year:y,kind,month:yearOf(today)===y?today.slice(0,7):stamp(y)+'-01',dates:[...item[dayLists[kind]]]}};
   }
   if(action==='person-days-remove'){
-   if(!Object.hasOwn(kinds,d.kind))return null;const item=get(s,key,y),list=d.kind==='holiday'?item.holidays:d.kind==='vacation'?item.vacations:item.others;
-   const error=setDays(s,key,y,d.kind,list.filter(date=>date!==d.date),newId);return error?{error}:{sheet:{type:'personYear',personKey:key,year:y},changed:true,message:'Dia eliminat'};
+   if(!Object.hasOwn(kinds,d.kind))return null;const list=get(s,key,y)[dayLists[d.kind]];
+   const error=setDays(s,key,y,d.kind,list.filter(date=>date!==d.date),newId);return error?{error}:{sheet:{type:'personYear',personKey:key,year:y,expandedKind:d.kind},changed:true,message:'Dia eliminat'};
   }
   if(sheet?.type!=='personDays')return null;
   if(action==='person-days-month'){
