@@ -9,14 +9,14 @@ const dateHelpers=app.slice(app.indexOf('function localDate('),app.indexOf('func
  app.slice(app.indexOf('function weekStart('),app.indexOf('function fullAgenda('));
 const labels={year:'',month:'',week:'2 de Novembre – 8 de Novembre'};
 for(const view of Object.keys(labels))test(`${view}: capçalera corresponent i controls de navegació`,()=>{
- const ctx=vm.createContext({APP_VERSION:'test',calendarView:view,viewYear:2026,selectedDate:view==='week'?'2026-11-02':'2026-11-04',sheet:null,activeChildren:()=>[],
+ const ctx=vm.createContext({personalPaintMode:false,APP_VERSION:'test',calendarView:view,viewYear:2026,selectedDate:view==='week'?'2026-11-02':'2026-11-04',sheet:null,activeChildren:()=>[],
   Date:class extends Date {constructor(...args){super(...(args.length?args:[2026,10,4,12]));}},
   state:{children:[],guardians:[],schools:[],preferences:{visibleGuardians:[],visibleSchools:[]}},
   icon:()=>'',escapeHtml:String,periodTitle:()=>labels[view],timelineZoomForView:()=>50,
   months:['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'],weekLong:['Dilluns','Dimarts','Dimecres','Dijous','Divendres','Dissabte','Diumenge'],weekdays:['Dl','Dt','Dc','Dj','Dv','Ds','Dg']});
  vm.runInContext(dateHelpers+app.slice(start,end),ctx);
  const title=ctx.calendarNavigation(),controls=ctx.calendarControls();
-  if(view==='month')assert.match(controls,/class="calendar-controls-year" data-calendar-year="2026" data-current-period>2026<\/span><\/div>/);
+  if(view==='month')assert.match(controls,/class="calendar-controls-year" data-calendar-year="2026" data-current-period>2026<\/span><button/);
   else if(view==='week'){
     assert.match(controls,/class="calendar-controls-year calendar-controls-week-title"/);
     assert.match(controls,/class="calendar-controls-week-month" data-current-period>novembre<\/span>/);
@@ -27,7 +27,7 @@ for(const view of Object.keys(labels))test(`${view}: capçalera corresponent i c
   Object.assign(ctx,{tab:'calendar',calendarViewButtons:()=>'<button>Vistes</button>',navButton:()=>'<button>Configuració</button>'});
   vm.runInContext(app.slice(app.indexOf('function layout('),app.indexOf('function monthPanel(')),ctx);
   const layout=ctx.layout('<div class="year-sequence"></div>');
-  assert.match(layout,/<\/aside><main class="main-area">/);
+  assert.match(layout,/<\/aside><div class="personal-paint-year-tools">.*<\/div><main class="main-area">/);
   const mobile=layout.slice(layout.indexOf('<nav class="mobile-tabs"'));
   assert.match(mobile,/year-tools[\s\S]*open-filters[\s\S]*open-legend[\s\S]*Configuració/);
  }
@@ -51,6 +51,12 @@ for(const view of Object.keys(labels))test(`${view}: capçalera corresponent i c
   const staticDay=ctx.weekStripDay('2026-11-04',false);
   assert.match(staticDay,/<span class="week-strip-day today" data-date="2026-11-04"/);
   assert.doesNotMatch(staticDay,/<button|data-action=|aria-pressed=/,'Les dates de la barra que segueix la graella no són controls');
+ }
+ if(view==='year'||view==='month'){
+  assert.match(controls,/data-action="personal-paint-toggle"[^>]+aria-pressed="false"/);
+  ctx.personalPaintMode=true;
+  assert.match(ctx.calendarControls(),/data-action="personal-paint-toggle"[^>]+aria-pressed="true"/);
+  assert.doesNotMatch(ctx.calendarControls(true),/personal-paint-toggle/);
  }
  if(view==='week')ctx.selectedDate='2026-11-09';
  if(view==='day')ctx.selectedDate='2026-11-03';

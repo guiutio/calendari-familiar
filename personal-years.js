@@ -128,6 +128,55 @@
    <div class="action-row"><button type="submit" class="primary-btn">Desa el comentari</button><button type="button" class="soft-btn" data-action="person-days-comment-cancel" ${identity(k,y)}>Cancel·la</button></div>
   </form>`;
  }
+ function paintForm(s,k,date,label){
+  const y=yearOf(date), item=get(s,k,y);
+  const assigned=Object.keys(kinds).filter(kind=>item[dayLists[kind]].includes(date));
+  const selected=assigned[0]??'none', canAddVacation=item.vacationAllowance===null||item.vacations.includes(date)||item.vacations.length<item.vacationAllowance;
+  const choices={vacation:'Vacances',holiday:'Festiu',other:'Altres absències',none:'Res'};
+  return heading('Edita el dia',label)+`<form class="person-paint-form person-day-comment-form" data-person-paint-form="true" novalidate>
+   <fieldset class="person-paint-choices"><legend>Tipus de dia</legend>${Object.entries(choices).map(([kind,name])=>`<label class="option"><input type="radio" name="kind" value="${kind}" ${kind===selected?'checked':''} ${kind==='vacation'&&!canAddVacation?'disabled':''}>${kind==='none'?'':`<span class="legend-color" style="background:${window.personalTimeOff.color(s,k,kind)}" aria-hidden="true"></span>`}${name}</label>`).join('')}</fieldset>
+   <p class="settings-note">${item.vacationAllowance===null?`Límit de vacances de ${y} pendent de definir.`:`${daysLabel(item.vacationAllowance-item.vacations.length)} de vacances per assignar el ${y}.`}</p>
+   ${assigned.length>1?'<p class="settings-note">Aquest dia té més d’un tipus. En desar es conservarà el tipus seleccionat.</p>':''}
+   ${item.vacationAllowance===null&&!item.vacations.includes(date)?`<div class="field person-paint-limit"><label for="person-paint-allowance">Dies de vacances anuals del ${y}</label><input id="person-paint-allowance" name="vacationAllowance" type="number" min="${item.vacations.length+1}" max="366" step="1" inputmode="numeric"></div>`:''}
+   <div class="field person-paint-comment"><label for="person-paint-comment">Comentari (opcional)</label><textarea id="person-paint-comment" name="comment" rows="3" maxlength="${MAX_COMMENT_LENGTH}">${esc(selected==='none'?'':item[commentField(selected)][date]??'')}</textarea></div>
+   <div class="action-row"><button type="submit" class="primary-btn">Desa el dia</button><button type="button" class="soft-btn" data-action="close-sheet">Cancel·la</button></div>
+  </form>`;
+ }
+ function paintDay(s,k,date,fields,newId){
+  if(k!==s.preferences.mePerson||!person(s,k)||!valid(date))return 'Tria primer qui ets';
+  const kind=fields.get('kind'), comment=String(fields.get('comment')??''), y=yearOf(date);
+  if(kind!=='none'&&!Object.hasOwn(kinds,kind))return 'Tria un tipus de dia';
+  if(kind!=='none'&&comment.length>MAX_COMMENT_LENGTH)return `El comentari pot tenir fins a ${MAX_COMMENT_LENGTH} caràcters`;
+  const current=data(s,k),item=get(s,k,y),assigned=Object.keys(kinds).filter(type=>item[dayLists[type]].includes(date));
+  if(kind==='none'&&!assigned.length)return '';
+  // Preparem els canvis en un estat temporal. Un error de saldo o de validació conserva el dia original.
+  const staging={...s,preferences:{...s.preferences,visibleTimeOffPeople:[...(s.preferences.visibleTimeOffPeople??[])]},personTimeOff:{...s.personTimeOff,[k]:current}};
+  let allowance=item.vacationAllowance;
+  if(kind==='vacation'&&!item.vacations.includes(date)&&allowance===null){
+   const raw=String(fields.get('vacationAllowance')??'').trim();allowance=Number(raw);
+   if(!raw||!Number.isInteger(allowance)||allowance<=item.vacations.length||allowance>366)return `Indica un límit anual entre ${item.vacations.length+1} i 366 dies`;
+  }
+  if(!profile(s,k,y)||allowance!==item.vacationAllowance){
+   const years=[...(current.years??[]).filter(p=>p.year!==y),{others:[],...profile(s,k,y),year:y,vacationAllowance:allowance}].sort((a,b)=>b.year-a.year);
+   if(years.length>1000)return 'No es poden afegir més anys';
+   staging.personTimeOff[k]={...current,years};
+  }
+  for(const type of assigned){
+   if(type===kind)continue;
+   const error=setDays(staging,k,y,type,item[dayLists[type]].filter(d=>d!==date),newId);
+   if(error)return error;
+  }
+  if(kind!=='none'){
+   if(!assigned.includes(kind)){
+    const error=setDays(staging,k,y,kind,[...item[dayLists[kind]],date],newId);
+    if(error)return error;
+   }
+   const error=saveComment(staging,k,y,kind,date,comment);
+   if(error)return error;
+  }
+  commit(s,k,staging.personTimeOff[k]);
+  return '';
+ }
  function removeYear(s,k,y,newId){
   if(!person(s,k)||!yearOK(y)||!years(s,k).includes(y))return false;
   const current=data(s,k);commit(s,k,{...current,holidays:current.holidays.filter(d=>yearOf(d)!==y),vacations:replaceVacations(current,y,[],newId),years:(current.years??[]).filter(p=>p.year!==y)});return true;
@@ -227,5 +276,5 @@
   }
   return null;
  }
- window.personalYears={years,get,used,cleanYears,validate,saveYear,setDays,saveComment,commentForm,removeYear,otherDates,isOther,sections,yearPage,yearForm,picker,click};
+ window.personalYears={years,get,used,cleanYears,validate,saveYear,setDays,saveComment,commentForm,paintForm,paintDay,removeYear,otherDates,isOther,sections,yearPage,yearForm,picker,click};
 })();

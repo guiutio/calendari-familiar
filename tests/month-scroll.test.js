@@ -105,7 +105,7 @@ function continuousRenderer(){
  const uiContext={window:{}};
  vm.runInNewContext(readFileSync(new URL('../month-day-ui.js',import.meta.url),'utf8'),uiContext);
  const context=vm.createContext({
-  state:{},birthdays:()=>[],monthData:()=>({activities:[],nights:{},slots:{},extra:[]}),
+  personalPaintMode:false,state:{},birthdays:()=>[],monthData:()=>({activities:[],nights:{},slots:{},extra:[]}),
   escapeHtml:String,fullDate:String,months:['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'],monthTitle:(y,m)=>`${y}-${m+1}`,
   monthDayUI:{...uiContext.window.monthDayUI,hasChanges:()=>false,mini:()=>''}
  });

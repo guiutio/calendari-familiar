@@ -69,7 +69,7 @@ function inReducedWindow(sessions, window) {
     return sessions.every(a => a.startTime >= window.startTime && a.endTime <= window.endTime);
 }
 const $app = document.getElementById('app');
-const APP_VERSION = '0.30.0';
+const APP_VERSION = '0.31.0';
 const TIMELINE_ZOOM_LEVELS = [25, 50, 75, 100, 125, 150];
 const FONT_SIZE_OPTIONS = ['normal', 'large', 'xlarge'];
 const FONT_SIZE_LABELS = { normal: 'Normal', large: 'Gran', xlarge: 'Molt gran' };
@@ -379,6 +379,7 @@ let storageMode = 'session';
 let state = emptyState();
 let viewYear = new Date().getFullYear(), viewMonth = new Date().getMonth();
 let calendarView = 'month';
+let personalPaintMode = false;
 let weekFocusTarget = false;
 let selectedDate = localDate(new Date());
 let monthRange = null;
@@ -714,19 +715,22 @@ function isCurrentPeriod() {
     return calendarView === 'week' ? weekStart(selectedDate) === weekStart(todayDate) : selectedDate === todayDate;
 }
 function calendarControls(docked = false) {
+    const paintButton = !docked && calendarView !== 'week' ? `<button type="button" class="filter-button personal-paint-toggle" data-action="personal-paint-toggle" aria-label="Edita els meus dies" aria-pressed="${personalPaintMode}" title="${personalPaintMode ? 'Surt del mode edició' : 'Edita els meus dies'}">${icon('pencil', 18)}</button>` : '';
+    if (calendarView === 'year' && !docked)
+        return `<div class="personal-paint-year-tools">${paintButton}</div>`;
     const chosen = calendarView === 'week' && !docked ? parseDate(selectedDate) : null, now = new Date();
     const children = activeChildren();
     const showHolyWeek = state.preferences.showHolyWeek && (calendarView === 'year' || calendarView === 'month');
-    const filtered = showHolyWeek || children.length !== state.children.length || state.preferences.visibleGuardians.length !== state.guardians.length || state.preferences.visibleSchools.length > 0 || Boolean(state.personTimeOff && personalTimeOff.filtered(state));
+    const filtered = showHolyWeek || children.length !== state.children.length || state.preferences.visibleGuardians.length !== state.guardians.length || state.preferences.visibleSchools.length > 0 || Boolean(state.personTimeOff && personalTimeOff.filtered(state, calendarView !== 'week'));
     const tools = `<div class="calendar-tools">${docked || calendarView === 'year' ? `<button class="filter-button" data-action="open-filters" aria-label="Filtres del calendari">${icon('filter', 18)}<span class="filter-copy">Filtres</span>${filtered ? '<span class="filter-dot"></span>' : ''}</button><button type="button" class="filter-button legend-panel-button" data-action="open-legend" aria-label="Llegenda del calendari" aria-haspopup="dialog" aria-expanded="${sheet?.type === 'legend'}" title="Llegenda">${icon('info', 18)}<span class="filter-copy">Llegenda</span></button>` : ''}${calendarView === 'week' && !docked ? `<button type="button" class="filter-button edit-panel-button" data-action="open-day-edit" aria-label="Edita el dia seleccionat" aria-haspopup="dialog" aria-expanded="${sheet?.type === 'dayEdit'}" title="Edita el dia">${icon('pencil', 18)}</button>` : ''}${calendarView === 'week' && !docked ? `<button type="button" class="filter-button zoom-panel-button" data-action="open-zoom" aria-label="Zoom de les hores" aria-haspopup="dialog" aria-expanded="${sheet?.type === 'zoom'}" title="Zoom: ${timelineZoomForView()}%">${icon('zoom', 18)}</button>` : ''}</div>`;
-    return `<div class="calendar-controls${docked ? ' year-tools' : ''}" role="group" aria-label="Controls del calendari">${calendarView === 'month' && !docked ? `<span class="calendar-controls-year" data-calendar-year="${viewYear}"${viewYear === new Date().getFullYear() ? ' data-current-period' : ''}>${viewYear}</span>` : ''}${chosen ? `<span class="calendar-controls-year calendar-controls-week-title"><span class="calendar-controls-week-month"${chosen.getFullYear() === now.getFullYear() && chosen.getMonth() === now.getMonth() ? ' data-current-period' : ''}>${escapeHtml(months[chosen.getMonth()])}</span><span class="calendar-controls-week-year"${chosen.getFullYear() === now.getFullYear() ? ' data-current-period' : ''}>${chosen.getFullYear()}</span></span>` : ''}${calendarView === 'month' && !docked ? '' : tools}</div>`;
+    return `<div class="calendar-controls${docked ? ' year-tools' : ''}" role="group" aria-label="Controls del calendari">${calendarView === 'month' && !docked ? `<span class="calendar-controls-year" data-calendar-year="${viewYear}"${viewYear === new Date().getFullYear() ? ' data-current-period' : ''}>${viewYear}</span>` : ''}${chosen ? `<span class="calendar-controls-year calendar-controls-week-title"><span class="calendar-controls-week-month"${chosen.getFullYear() === now.getFullYear() && chosen.getMonth() === now.getMonth() ? ' data-current-period' : ''}>${escapeHtml(months[chosen.getMonth()])}</span><span class="calendar-controls-week-year"${chosen.getFullYear() === now.getFullYear() ? ' data-current-period' : ''}>${chosen.getFullYear()}</span></span>` : ''}${calendarView === 'month' && !docked ? paintButton : tools}</div>`;
 }
 function layout(content) {
     return `<div class="app-layout ${tab === 'calendar' ? 'calendar-layout' : ''}${tab === 'calendar' && calendarView === 'week' ? ' calendar-week-layout' : ''}"><aside class="sidebar">
   <div class="brand"><span class="brand-mark">${icon('home', 22)}</span><span><div class="brand-name">Calendari<br>Familiar</div><div class="brand-caption">v${APP_VERSION}</div></span></div>
   <nav class="side-nav" aria-label="Navegació">${calendarViewButtons('side')}${tab === 'calendar' ? `<hr class="side-nav-separator">${calendarControls(true)}` : ''}</nav>
   <nav class="side-nav-bottom" aria-label="Configuració"><hr class="side-nav-separator">${navButton('settings', 'Configuració', 'settings', 'side')}</nav>
-  </aside>${tab === 'calendar' ? (calendarView === 'year' ? '' : calendarControls()) + calendarNavigation() : ''}<main class="main-area"><div class="content">${tab !== 'calendar' && tab !== 'settings' ? `<nav aria-label="Torna a configuració"><button type="button" class="school-breadcrumb settings-back" data-action="tab" data-tab="settings">${icon('chevronLeft', 17)} Configuració</button></nav>` : ''}${content}</div></main>
+  </aside>${tab === 'calendar' ? calendarControls() + calendarNavigation() : ''}<main class="main-area"><div class="content">${tab !== 'calendar' && tab !== 'settings' ? `<nav aria-label="Torna a configuració"><button type="button" class="school-breadcrumb settings-back" data-action="tab" data-tab="settings">${icon('chevronLeft', 17)} Configuració</button></nav>` : ''}${content}</div></main>
   ${tab === 'calendar' && calendarView === 'week' ? `<button type="button" class="week-add-block" data-action="date-block-add" aria-label="Afegeix una franja" title="Afegeix una franja">+</button>` : ''}<nav class="mobile-tabs" aria-label="Navegació principal">${calendarViewButtons('mobile')}${tab === 'calendar' ? calendarControls(true) : ''}${navButton('settings', 'Configuració', 'settings', 'mobile')}</nav></div>${sheet ? sheetMarkup() : ''}<div id="toast-region" aria-live="polite"></div>`;
 }
 function monthPanel(index, children, today) {
@@ -734,7 +738,7 @@ function monthPanel(index, children, today) {
     const firstDay = (new Date(year, month, 1, 12).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const monthStart = localDate(new Date(year, month, 1, 12)), monthEnd = localDate(new Date(year, month, daysInMonth, 12));
-    const outlineEntries = state.personTimeOff || state.preferences?.showHolyWeek ? personalTimeOff.calendarEntries(state, year, monthStart, monthEnd) : [];
+    const outlineEntries = state.personTimeOff || state.preferences?.showHolyWeek ? personalTimeOff.calendarEntries(state, year, monthStart, monthEnd, { mine: true, editing: personalPaintMode }) : [];
     const starting = localDate(new Date(year, month, 1 - firstDay, 12));
     const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
     const cells = Array.from({ length: totalCells }, (_, offset) => {
@@ -747,7 +751,7 @@ function monthPanel(index, children, today) {
         const changed = monthDayUI.hasChanges(state, date);
         const bdays = birthdays(date).filter(c => children.some(child => child.id === c.id));
         const snapshot = monthData(date, children), schoolCount = snapshot.activities.length;
-        return `<button type="button" class="day-cell ${date === today ? 'today' : ''} ${monthEdges}" data-action="show-calendar-day" data-date="${date}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(fullDate(date))}. ${personalMarks.label ? escapeHtml(personalMarks.label) + '. ' : ''}${schoolCount ? schoolCount + (schoolCount === 1 ? ' activitat amb horari. ' : ' activitats amb horari. ') : ''}Mostra aquest dia a la vista Setmana.">
+        return `<button type="button" class="day-cell ${date === today ? 'today' : ''} ${monthEdges}" data-action="${personalPaintMode ? 'personal-paint-day' : 'show-calendar-day'}" data-date="${date}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(fullDate(date))}. ${personalMarks.label ? escapeHtml(personalMarks.label) + '. ' : ''}${schoolCount ? schoolCount + (schoolCount === 1 ? ' activitat amb horari. ' : ' activitats amb horari. ') : ''}${personalPaintMode ? 'Edita el dia.' : 'Mostra aquest dia a la vista Setmana.'}">
         <span class="day-top"><span class="day-number${state.preferences?.mePerson && workSchedule.isDayOff(state, date) ? ' is-day-off' : ''}">${d.getDate()}</span>${changed ? '<span class="change-dot" title="Canvi puntual"></span>' : ''}</span>
         ${monthDayUI.mini(children, snapshot.nights, snapshot.activities, snapshot.slots, snapshot.extra)}
         ${bdays.length ? '<span class="mini-birthday" title="Aniversari">Aniv.</span>' : ''}${personalMarks.html}
@@ -1017,7 +1021,7 @@ function zoomControls() {
     </div>`;
 }
 function yearOverview(year, children, today) {
-    const outlineEntries = state.personTimeOff || state.preferences?.showHolyWeek ? personalTimeOff.calendarEntries(state, year, localDate(new Date(year, 0, 1, 12)), localDate(new Date(year, 11, 31, 12))) : [];
+    const outlineEntries = state.personTimeOff || state.preferences?.showHolyWeek ? personalTimeOff.calendarEntries(state, year, localDate(new Date(year, 0, 1, 12)), localDate(new Date(year, 11, 31, 12)), { mine: true, editing: personalPaintMode }) : [];
     return `<div class="year-overview" aria-label="Calendari anual ${year}">${months.map((name, month) => {
         const firstDay = (new Date(year, month, 1, 12).getDay() + 6) % 7, count = new Date(year, month + 1, 0).getDate();
         const monthStart = localDate(new Date(year, month, 1, 12)), monthEnd = localDate(new Date(year, month, count, 12));
@@ -1027,9 +1031,14 @@ function yearOverview(year, children, today) {
                 return '<span class="year-empty-day"></span>';
             const date = localDate(new Date(year, month, day, 12)), snapshot = monthData(date, children);
             const marks = outlineEntries.length ? personalTimeOff.marks(outlineEntries, date, monthStart, monthEnd) : { html: '', label: '' };
-            return `<span class="year-day ${date === today ? 'today' : ''}" data-year-date="${date}" ${date === today ? 'aria-current="date"' : ''} ${marks.label ? `title="${escapeHtml(fullDate(date) + '. ' + marks.label)}"` : ''}><span class="year-day-number${state.preferences?.mePerson && workSchedule.isDayOff(state, date) ? ' is-day-off' : ''}">${day}</span>${monthDayUI.mini(children, snapshot.nights, snapshot.activities, snapshot.slots, snapshot.extra, 'year')}${marks.html}</span>`;
+            const tag = personalPaintMode ? 'button' : 'span';
+            const label = personalPaintMode || marks.label ? escapeHtml(fullDate(date) + (marks.label ? '. ' + marks.label : '')) : '';
+            const editor = personalPaintMode ? ` type="button" data-action="personal-paint-day" data-date="${date}" aria-label="${label}"` : '';
+            return `<${tag}${editor} class="year-day ${date === today ? 'today' : ''}" data-year-date="${date}" ${date === today ? 'aria-current="date"' : ''} ${marks.label ? `title="${label}"` : ''}><span class="year-day-number${state.preferences?.mePerson && workSchedule.isDayOff(state, date) ? ' is-day-off' : ''}">${day}</span>${monthDayUI.mini(children, snapshot.nights, snapshot.activities, snapshot.slots, snapshot.extra, 'year')}${marks.html}</${tag}>`;
         }).join('');
-        return `<button type="button" class="year-month${today >= monthStart && today <= monthEnd ? ' current-month' : ''}" data-action="show-calendar-month" data-year="${year}" data-month="${month}" data-focus-date="${monthStart}" aria-label="Obre ${escapeHtml(name)} de ${year}"><span class="year-month-title">${escapeHtml(name)}</span><span class="year-days" aria-hidden="true">${cells}</span></button>`;
+        const tag = personalPaintMode ? 'div' : 'button';
+        const navigation = personalPaintMode ? '' : ` type="button" data-action="show-calendar-month" data-year="${year}" data-month="${month}" aria-label="Obre ${escapeHtml(name)} de ${year}"`;
+        return `<${tag} class="year-month${today >= monthStart && today <= monthEnd ? ' current-month' : ''}" data-focus-date="${monthStart}"${navigation}><span class="year-month-title">${escapeHtml(name)}</span><span class="year-days"${personalPaintMode ? '' : ' aria-hidden="true"'}>${cells}</span></${tag}>`;
     }).join('')}</div>`;
 }
 function yearPanel(year, children, today) {
@@ -1038,7 +1047,7 @@ function yearPanel(year, children, today) {
 }
 function calendarLegend() {
     const showOutlines = calendarView === 'year' || calendarView === 'month';
-    const personalLegend = showOutlines && state.personTimeOff ? personalTimeOff.legendMarkup(state) : '';
+    const personalLegend = showOutlines && state.personTimeOff ? personalTimeOff.legendMarkup(state, { mine: true, editing: personalPaintMode }) : '';
     const holyWeekLegend = showOutlines && state.preferences.showHolyWeek ? '<span class="legend-entry"><span class="personal-legend holy-week" aria-hidden="true"></span>Setmana Santa</span>' : '';
     return `<div class="legend">${state.extracurricularCourses?.length ? extracurricular.legend(state) : ''}${state.schools.filter(s => state.preferences.visibleSchools.includes(s.id)).map(s => `<span class="legend-entry"><span class="legend-color" style="background:${s.color}"></span>${escapeHtml(s.name)}</span>`).join('')}${state.guardians.filter(g => state.preferences.visibleGuardians.includes(g.id)).map(g => `<span class="legend-entry"><span class="legend-color" style="background:${g.color}"></span>${escapeHtml(g.name)}</span>`).join('')}${personalLegend}${holyWeekLegend}<span class="legend-entry"><span class="legend-color legend-empty"></span>Sense assignar</span></div>`;
 }
@@ -1376,7 +1385,15 @@ function generalSettingsPage() {
 function returnFromDetail(date) { return detailOrigin === 'day' ? { type: 'day', date: detailReturnDate || date } : null; }
 function sheetMarkup() {
     let contents = '';
-    if (sheet?.type === 'extracurricular') {
+    if (sheet?.type === 'personalPaintOwner') {
+        const people = personalTimeOff.people(state);
+        contents = `<div class="sheet-heading"><div><h2 class="sheet-title">Qui ets?</h2><p class="sheet-subtitle">Tria la teva persona per editar els teus dies al calendari.</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close', 17)}</button></div>
+      ${people.length ? people.map(person => `<button type="button" class="option" data-action="personal-paint-owner" data-person="${escapeHtml(person.key)}">${escapeHtml(person.name)}</button>`).join('') : '<button type="button" class="primary-btn" data-action="tab" data-tab="people">Afegeix un tutor o responsable</button>'}`;
+    }
+    else if (sheet?.type === 'personalPaintDay') {
+        contents = window.personalYears.paintForm(state, sheet.personKey, sheet.date, fullDate(sheet.date));
+    }
+    else if (sheet?.type === 'extracurricular') {
         contents = extracurricular.form(state, sheet.editor);
     }
     else if (sheet?.type === 'personDetails') {
@@ -1426,7 +1443,7 @@ function sheetMarkup() {
     <div class="sheet-section-label">Fills</div>${state.children.map(c => filterOption(c.id, c.name, state.preferences.visibleChildren.includes(c.id), 'child')).join('')}
     <div class="sheet-section-label">Tutors</div>${state.guardians.map(g => filterOption(g.id, g.name, state.preferences.visibleGuardians.includes(g.id), 'guardian', g.color)).join('')}
     <div class="sheet-section-label">Escoles <span class="filter-section-hint">(ocultes per defecte)</span></div>${state.schools.length ? state.schools.map(s => filterOption(s.id, s.name, state.preferences.visibleSchools.includes(s.id), 'school', s.color)).join('') : '<p class="settings-note">Afegeix escoles a la pestanya Escoles.</p>'}
-    ${personalTimeOff.filterMarkup(state)}
+    ${personalTimeOff.filterMarkup(state, calendarView !== 'week')}
     <div class="action-row"><button class="secondary-btn" data-action="filter-all">Mostra-ho tot</button><button class="primary-btn" data-action="close-sheet">Fet</button></div>`;
     }
     else if (sheet?.type === 'day') {
@@ -1483,7 +1500,7 @@ function sheetMarkup() {
     else if (sheet && ['schoolForm', 'yearForm', 'groupForm', 'schoolDayForm', 'schoolVacationForm', 'reducedWindowForm', 'ordinaryWindowForm', 'scheduleForm'].includes(sheet.type)) {
         contents = schoolFormMarkup();
     }
-    return `<div class="overlay" data-action="close-backdrop"><section class="sheet ${sheet?.type === 'day' ? 'month-day-sheet' : sheet?.type.startsWith('person') ? 'personal-sheet' : ''}" data-sheet-key="${escapeHtml(sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'personDays' ? JSON.stringify([sheet.type, sheet.personKey, sheet.year, sheet.kind]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet))}" role="dialog" aria-modal="true" aria-label="${sheet?.type === 'filters' ? 'Filtres' : sheet?.type === 'zoom' ? 'Zoom' : sheet?.type === 'legend' ? 'Llegenda' : sheet?.type === 'dayEdit' ? 'Edita el dia' : sheet?.type === 'personDetails' ? 'Dades de la persona' : sheet?.type.startsWith('person') ? 'Horari laboral' : 'Detall del calendari'}"><div class="sheet-handle"></div>${contents}</section></div>`;
+    return `<div class="overlay" data-action="close-backdrop"><section class="sheet ${sheet?.type === 'day' ? 'month-day-sheet' : sheet?.type.startsWith('person') ? 'personal-sheet' : ''}" ${sheet?.type === 'personalPaintDay' ? `data-paint-date="${sheet.date}"` : sheet?.type === 'personalPaintOwner' ? 'data-paint-owner="true"' : ''} data-sheet-key="${escapeHtml(sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'personDays' ? JSON.stringify([sheet.type, sheet.personKey, sheet.year, sheet.kind]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet))}" role="dialog" aria-modal="true" aria-label="${sheet?.type === 'filters' ? 'Filtres' : sheet?.type === 'zoom' ? 'Zoom' : sheet?.type === 'legend' ? 'Llegenda' : sheet?.type === 'dayEdit' || sheet?.type === 'personalPaintDay' ? 'Edita el dia' : sheet?.type === 'personalPaintOwner' ? 'Qui ets?' : sheet?.type === 'personDetails' ? 'Dades de la persona' : sheet?.type.startsWith('person') ? 'Horari laboral' : 'Detall del calendari'}"><div class="sheet-handle"></div>${contents}</section></div>`;
 }
 function filterOption(id, name, selected, kind, color) {
     const symbol = kind === 'child' ? 'person' : kind === 'school' ? 'school' : 'home';
@@ -1703,6 +1720,8 @@ function render() {
     const minuteAtCenter = keepTimeline && previousMain && oldScale > 0
         ? Math.max(0, Math.min(1440, (previousMain.scrollTop + previousMain.clientHeight / 2 - oldTimelineOffset) / oldScale)) : NaN;
     const previousSheet = $app.querySelector('.sheet');
+    const previousPaintDate = previousSheet?.dataset.paintDate;
+    const restorePaintToggle = document.activeElement?.dataset?.action === 'personal-paint-toggle' || previousSheet?.dataset.paintOwner;
     const sheetKey = sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'personDays' ? JSON.stringify([sheet.type, sheet.personKey, sheet.year, sheet.kind]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet);
     const sheetScroll = previousSheet?.dataset.sheetKey === sheetKey ? previousSheet.scrollTop : 0;
     const pickerFocus = sheet && (sheet.type === 'schoolDayForm' || sheet.type === 'personHolidays' || sheet.type === 'personDays') ? document.activeElement?.closest('.school-date-picker button') : null;
@@ -1743,6 +1762,14 @@ function render() {
         }
     }
     mountCalendarScroll(monthAnchor, previousMain?.dataset.scrollKey !== scrollKey);
+    if (currentSheet && sheet?.type === 'personalPaintDay' && previousPaintDate !== sheet.date)
+        currentSheet.querySelector('input:checked')?.focus({ preventScroll: true });
+    else if (currentSheet && sheet?.type === 'personalPaintOwner')
+        currentSheet.querySelector('[data-action="personal-paint-owner"],[data-tab="people"]')?.focus({ preventScroll: true });
+    else if (!currentSheet && previousPaintDate && isValidDate(previousPaintDate))
+        $app.querySelector(`[data-action="personal-paint-day"][data-date="${previousPaintDate}"]`)?.focus({ preventScroll: true });
+    else if (!currentSheet && restorePaintToggle)
+        $app.querySelector('[data-action="personal-paint-toggle"]')?.focus({ preventScroll: true });
     if (tab === 'calendar' && calendarView === 'week')
         mountWeekNavigation();
     weekFocusTarget = false;
@@ -1757,7 +1784,8 @@ function notify(message) {
         target.innerHTML = ''; }, 2900);
 }
 function goToMonth(delta) { const d = new Date(viewYear, viewMonth + delta, 1, 12); viewYear = d.getFullYear(); viewMonth = d.getMonth(); render(); }
-function changeTab(value) { tab = value; sheet = null; window.scrollTo({ top: 0, behavior: 'instant' }); render(); }
+function changeTab(value) { tab = value; if (tab !== 'calendar')
+    personalPaintMode = false; sheet = null; window.scrollTo({ top: 0, behavior: 'instant' }); render(); }
 function chooseGuardian(date, childId, guardianId) {
     if (guardianId === rotationAssignment(date, childId))
         delete state.overrides[`${date}|${childId}`];
@@ -1845,6 +1873,7 @@ async function importData(file) {
         if (!confirm('Vols substituir totes les dades actuals per les del fitxer?'))
             return;
         state = imported;
+        personalPaintMode = false;
         extraRotationDrafts = {};
         extraRotationOpen = null;
         sheet = null;
@@ -1861,6 +1890,7 @@ function clearAllData() {
     if (!confirm('ATENCIÓ: vols esborrar tots els fills, tutors, escoles, extraescolars, horaris, rotacions i assignacions? No es pot desfer. Exporta una còpia JSON abans si vols conservar-los.'))
         return;
     state = emptyState();
+    personalPaintMode = false;
     extraRotationDrafts = {};
     extraRotationOpen = null;
     sheet = null;
@@ -1945,6 +1975,39 @@ function clickAction(button) {
         return;
     }
     switch (action) {
+        case 'personal-paint-toggle':
+            if (tab !== 'calendar' || calendarView === 'week')
+                break;
+            if (personalPaintMode) {
+                personalPaintMode = false;
+                sheet = null;
+            }
+            else if (personalTimeOff.person(state, state.preferences.mePerson)) {
+                personalPaintMode = true;
+                sheet = null;
+            }
+            else
+                sheet = { type: 'personalPaintOwner' };
+            render();
+            break;
+        case 'personal-paint-owner': {
+            const key = button.dataset.person ?? '';
+            if (sheet?.type !== 'personalPaintOwner' || tab !== 'calendar' || calendarView === 'week' || !personalTimeOff.person(state, key))
+                break;
+            state.preferences.mePerson = key;
+            personalPaintMode = true;
+            sheet = null;
+            update();
+            break;
+        }
+        case 'personal-paint-day': {
+            const date = button.dataset.date ?? '', personKey = state.preferences.mePerson;
+            if (!personalPaintMode || tab !== 'calendar' || calendarView === 'week' || !isValidDate(date) || !personalTimeOff.person(state, personKey))
+                break;
+            sheet = { type: 'personalPaintDay', date, personKey };
+            render();
+            break;
+        }
         case 'work-add':
         case 'work-edit': {
             const key = button.dataset.person ?? '', draft = workSchedule.draft(state, key, action === 'work-edit' ? button.dataset.rotation : undefined, localDate(new Date()));
@@ -2406,6 +2469,8 @@ function clickAction(button) {
                 tab = 'calendar';
                 sheet = null;
                 calendarView = v;
+                if (v === 'week')
+                    personalPaintMode = false;
                 const d = parseDate(selectedDate);
                 viewYear = d.getFullYear();
                 viewMonth = d.getMonth();
@@ -2851,6 +2916,20 @@ document.addEventListener('submit', event => {
         sheet = { type: 'personDetails', personKey: key };
         update();
         notify('Rotació de feina desada');
+        return;
+    }
+    if (form.dataset.personPaintForm) {
+        event.preventDefault();
+        if (!personalPaintMode || sheet?.type !== 'personalPaintDay')
+            return;
+        const error = window.personalYears.paintDay(state, sheet.personKey, sheet.date, new FormData(form), newId);
+        if (error) {
+            notify(error);
+            return;
+        }
+        sheet = null;
+        update();
+        notify('Dia desat');
         return;
     }
     if (form.dataset.personDayCommentForm) {

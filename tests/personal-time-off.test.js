@@ -12,7 +12,7 @@ function setup(){
  const state={version:2,children:[{id:'same',name:'Fill',birthDate:''}],guardians:[{id:'same',name:'Guiu',color:'#112233'},{id:'other',name:'Rebeca',color:'#445566'}],schools:[],personTimeOff:{},
   extraRotations:[],extraExceptions:{},overrides:{},bandOverrides:{},daySlots:{},nightDateTimes:{},
   preferences:{mePerson:'',visibleTimeOffPeople:[],showPersonalHolidays:true,showPersonalVacations:true,showWorkSchedules:true,visibleChildren:['same'],visibleGuardians:['same','other'],visibleSchools:[]}};
- const ctx=vm.createContext({weekFocusTarget:false,mountWeekNavigation:()=>{},window:{},Date:Clock,state,sheet:null,schoolNav:{},tab:'people',calendarView:'month',viewYear:2026,viewMonth:10,selectedDate:'2026-11-02',monthRange:null,yearRange:null,monthScrollTarget:true,
+ const ctx=vm.createContext({personalPaintMode:false,weekFocusTarget:false,mountWeekNavigation:()=>{},window:{},Date:Clock,state,sheet:null,schoolNav:{},tab:'people',calendarView:'month',viewYear:2026,viewMonth:10,selectedDate:'2026-11-02',monthRange:null,yearRange:null,monthScrollTarget:true,
   months:['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'],weekdays:['Dl','Dt','Dc','Dj','Dv','Ds','Dg'],weekLong:['Dilluns','Dimarts','Dimecres','Dijous','Divendres','Dissabte','Diumenge'],
   icon:()=>'',activeChildren:()=>state.children.filter(c=>state.preferences.visibleChildren.includes(c.id)),
   childById:id=>state.children.find(c=>c.id===id),guardian:id=>state.guardians.find(g=>g.id===id),defaultGuardian:()=>state.guardians[0]?.id??'',
@@ -308,12 +308,12 @@ test('els contorns es tanquen al canvi de mes i d’any, amb extrems inclusius',
 });
 
 test('Mes i Any generen els contorns només als dies afectats i responen als filtres',()=>{
- const s=setup();working(s);s.holidays(['2026-11-02','2026-11-03','2026-11-04']);
+ const s=setup();s.api.setMe(s.state,'guardian:same');working(s);s.holidays(['2026-11-02','2026-11-03','2026-11-04']);
  s.vacation({name:'Descans',startDate:'2026-11-03',endDate:'2026-11-05'});
  const render=()=>[s.ctx.monthPanel(2026*12+10,s.state.children,'2026-11-02'),s.ctx.yearOverview(2026,s.state.children,'2026-11-02')];
  for(const html of render()){
   assert.equal((html.match(/data-personal-kind="holiday"/g)||[]).length,3);
-  assert.equal((html.match(/data-personal-kind="vacation"/g)||[]).length,1);
+  assert.equal((html.match(/data-personal-kind="vacation"/g)||[]).length,3);
  }
  s.click('person-off-type',{kind:'vacation'});
  for(const html of render())assert.doesNotMatch(html,/data-personal-kind="vacation"/);
@@ -375,7 +375,7 @@ test('els formularis escapen els noms, conserven dates natives i mantenen llegib
 });
 
 test('un calendari de tutor també és visible a Any sense tenir fills',()=>{
- const s=setup();s.holidays(['2026-11-02']);s.state.children=[];
+ const s=setup();s.api.setMe(s.state,'guardian:same');s.holidays(['2026-11-02']);s.state.children=[];
  const html=s.ctx.yearOverview(2026,[],'2026-11-02');
  assert.equal((html.match(/data-personal-kind="holiday"/g)||[]).length,1);
  assert.doesNotMatch(html,/class="month-mini/);
@@ -396,7 +396,7 @@ test('marcar festius conserva el desplaçament i el focus del selector personal'
 });
 
 test('els contorns i la seva llegenda es limiten a Any i Mes',()=>{
- const s=setup();working(s);s.holidays(['2026-11-02']);s.vacation({name:'Descans',startDate:'2026-11-02',endDate:'2026-11-03'});
+ const s=setup();s.api.setMe(s.state,'guardian:same');working(s);s.holidays(['2026-11-02']);s.vacation({name:'Descans',startDate:'2026-11-02',endDate:'2026-11-03'});
  Object.assign(s.ctx,{weekTimeline:()=>'<div>Setmana</div>',dayTimeline:()=>'<div>Dia</div>',schoolInfoForDay:()=>'',timelineZoomForView:()=>50});
  for(const view of ['week']){
   s.ctx.calendarView=view;assert.doesNotMatch(s.ctx.calendarPage(),/personal-outline|Festius personals|Vacances personals/);
@@ -447,8 +447,8 @@ test('colors independents per persona i tipus, desats sense alterar dates ni el 
  assert.throws(()=>s.api.clean({'guardian:same':{holidayColor:'bad'}},s.state.children,s.state.guardians),/Color/);
 });
 
-test('Any i Mes conserven els contorns niats i omplen la cel·la amb el color prioritari',()=>{
- const s=setup();s.state.guardians.push({id:'third',name:'Àvia',color:'#555555'});working(s,'guardian:third');
+test('Any i Mes només mostren els contorns de la persona identificada',()=>{
+ const s=setup();s.api.setMe(s.state,'guardian:same');s.state.guardians.push({id:'third',name:'Àvia',color:'#555555'});working(s,'guardian:third');
  s.holidays(['2026-11-02']);s.vacation({name:'Descans',startDate:'2026-11-02',endDate:'2026-11-03'},'guardian:third');
  s.holidays(['2026-11-02'],'guardian:other');
  for(const [key,kind,color] of [['guardian:same','holiday','#123abc'],['guardian:third','vacation','#abcdef'],['guardian:other','holiday','#aa0011']])s.api.setColor(s.state,key,kind,color);
@@ -460,7 +460,7 @@ test('Any i Mes conserven els contorns niats i omplen la cel·la amb el color pr
  assert.equal((mark.html.match(/class="personal-fill /g)||[]).length,1);
  assert.match(mark.html,/<span class="personal-fill [^"]*" style="--pto-color:#123abc;/);
  for(const html of [s.ctx.monthPanel(2026*12+10,s.state.children,'2026-11-02'),s.ctx.yearOverview(2026,s.state.children,'2026-11-02')]){
-  assert.ok(html.includes('#123abc'));assert.ok(html.includes('#abcdef'));assert.ok(html.includes('#aa0011'));
+  assert.ok(html.includes('#123abc'));assert.doesNotMatch(html,/#abcdef|#aa0011/);
  }
  for(const html of [s.api.filterMarkup(s.state),s.api.legendMarkup(s.state)]){
   assert.ok(html.includes('border-color:#123abc'));assert.ok(html.includes('border-color:#abcdef'));

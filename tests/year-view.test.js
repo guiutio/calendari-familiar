@@ -12,7 +12,7 @@ function setup(){
  const state={children,guardians,schools:[],daySlots:{},bandOverrides:{},overrides:{},nightDateTimes:{},extraExceptions:{},
   extraRotations:children.map((c,i)=>({id:'n'+i,kind:'night',name:'Nit '+i,startDate:'2026-01-01',length:1,startTime:'19:00',childIds:[c.id],assignments:{[c.id]:['g'+(i+1)]},activeDays:[true]})),
   preferences:{visibleChildren:['a','b'],visibleGuardians:['g1','g2'],visibleSchools:[]}};
- const ctx=vm.createContext({weekFocusTarget:false,mountWeekNavigation:()=>{},Date:Clock,window:{},state,calendarView:'year',viewYear:2026,viewMonth:10,selectedDate:'2026-11-02',
+ const ctx=vm.createContext({personalPaintMode:false,weekFocusTarget:false,mountWeekNavigation:()=>{},Date:Clock,window:{},state,calendarView:'year',viewYear:2026,viewMonth:10,selectedDate:'2026-11-02',
   monthRange:null,yearRange:null,monthScrollTarget:true,tab:'calendar',sheet:null,monthPosition:()=>null,
   months:['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'],
   weekdays:['Dl','Dt','Dc','Dj','Dv','Ds','Dg'],weekLong:['Dilluns','Dimarts','Dimecres','Dijous','Divendres','Dissabte','Diumenge'],

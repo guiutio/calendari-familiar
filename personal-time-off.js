@@ -76,28 +76,30 @@
  }
  function setMe(state,key){if(!person(state,key))return false;state.preferences.mePerson=state.preferences.mePerson===key?'':key;return true;}
  function showAll(state){state.preferences.showWorkSchedules=true;state.preferences.showPersonalHolidays=true;state.preferences.showPersonalVacations=true;state.preferences.showPersonalOthers=true;state.preferences.visibleTimeOffPeople=people(state).filter(p=>hasData(state,p.key)).map(p=>p.key);}
- function filtered(state){
-  const keys=people(state).filter(p=>hasData(state,p.key)).map(p=>p.key),prefs=state.preferences;
-  return keys.length>0&&(prefs.showPersonalHolidays===false||prefs.showPersonalVacations===false||prefs.showPersonalOthers===false||prefs.showWorkSchedules===false||keys.some(k=>!(prefs.visibleTimeOffPeople??keys).includes(k)));
+ function filtered(state,mine=false){
+  const prefs=state.preferences,keys=people(state).filter(p=>(!mine||p.key===prefs.mePerson)&&hasData(state,p.key)).map(p=>p.key);
+  return keys.length>0&&(prefs.showPersonalHolidays===false||prefs.showPersonalVacations===false||prefs.showPersonalOthers===false||(!mine&&prefs.showWorkSchedules===false)||keys.some(k=>!(prefs.visibleTimeOffPeople??keys).includes(k)));
  }
  function mergeRanges(raw){
   const sorted=raw.map(p=>({startDate:p.startDate,endDate:p.endDate})).sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.endDate.localeCompare(b.endDate)),out=[];
   for(const p of sorted){const last=out.at(-1);if(last&&day(p.startDate)<=day(last.endDate)+1){if(p.endDate>last.endDate)last.endDate=p.endDate;}else out.push(p);}
   return out;
  }
- function visibleEntries(state,from='0100-01-01',to='9999-12-31'){
+ function visibleEntries(state,from='0100-01-01',to='9999-12-31',scope){
   const prefs=state.preferences,out=[],keys=prefs.visibleTimeOffPeople??Object.keys(state.personTimeOff??{});
   for(const p of people(state)){
-   if(!keys.includes(p.key))continue;const data=get(state,p.key);
+   if(scope?.mine&&p.key!==prefs.mePerson)continue;
+   if(!scope?.editing&&!keys.includes(p.key))continue;
+   const data=get(state,p.key);
    const clip=ranges=>ranges.filter(r=>r.endDate>=from&&r.startDate<=to).map(r=>({...r,startDay:day(r.startDate),endDay:day(r.endDate)}));
-   if(prefs.showPersonalHolidays!==false&&data.holidays.length){const ranges=clip(mergeRanges(data.holidays.map(d=>({startDate:d,endDate:d}))));if(ranges.length)out.push({key:p.key,name:p.name,kind:'holiday',color:color(state,p.key,'holiday'),ranges});}
-   if(prefs.showPersonalVacations!==false&&data.vacations.length&&window.workSchedule.rotations(state,p.key).length){
+   if((scope?.editing||prefs.showPersonalHolidays!==false)&&data.holidays.length){const ranges=clip(mergeRanges(data.holidays.map(d=>({startDate:d,endDate:d}))));if(ranges.length)out.push({key:p.key,name:p.name,kind:'holiday',color:color(state,p.key,'holiday'),ranges});}
+   if((scope?.editing||prefs.showPersonalVacations!==false)&&data.vacations.length&&(scope?.mine||window.workSchedule.rotations(state,p.key).length)){
     const holidays=new Set(data.holidays),ranges=clip(mergeRanges(data.vacations));
-    const eligible=date=>!holidays.has(date)&&window.workSchedule.scheduledSlots(state,p.key,date).length>0;
+    const eligible=scope?.mine?undefined:date=>!holidays.has(date)&&window.workSchedule.scheduledSlots(state,p.key,date).length>0;
     if(ranges.length)out.push({key:p.key,name:p.name,kind:'vacation',color:color(state,p.key,'vacation'),ranges,eligible});
    }
    const others=window.personalYears?.otherDates(state,p.key)??[];
-   if(prefs.showPersonalOthers!==false&&others.length){
+   if((scope?.editing||prefs.showPersonalOthers!==false)&&others.length){
     const ranges=clip(mergeRanges(others.map(date=>({startDate:date,endDate:date}))));
     if(ranges.length)out.push({key:p.key,name:p.name,kind:'other',color:color(state,p.key,'other'),ranges});
    }
@@ -121,8 +123,8 @@
   const date=offset+28-31*div(month,4);
   return new Date(Date.UTC(year,month-1,date,12)).toISOString().slice(0,10);
  }
- function calendarEntries(state,year,from,to){
-  const entries=visibleEntries(state,from,to);
+ function calendarEntries(state,year,from,to,scope){
+  const entries=visibleEntries(state,from,to,scope);
   if(state.preferences.showHolyWeek!==true||year<100||year>9999)return entries;
   const endDate=easterSunday(year),startDate=dateOf(day(endDate)-7);
   if(startDate<=to&&endDate>=from){
@@ -176,13 +178,13 @@
    return `${fill}<span class="personal-outline ${p.kind} ${edges}" style="${style}" ${source} data-outline-layer="${p.layer}" aria-hidden="true"></span>${p.concaveTL?`<span class="personal-corner pto-concave-tl" style="${style}" aria-hidden="true"></span>`:''}${p.concaveBR?`<span class="personal-corner pto-concave-br" style="${style}" aria-hidden="true"></span>`:''}`;
   }).join('')};
  }
- function filterMarkup(state){
-  const prefs=state.preferences,available=people(state).filter(p=>hasData(state,p.key)),selected=prefs.visibleTimeOffPeople??available.map(p=>p.key);
-  return `<div class="sheet-section-label">Horari laboral</div><p class="settings-note">Festius, vacances i altres absències a Any i Mes. Franges de feina a Setmana.</p>${[['holiday','Festius personals','showPersonalHolidays'],['vacation','Vacances personals','showPersonalVacations'],['other','Altres absències','showPersonalOthers'],['work','Franges de feina','showWorkSchedules']].map(([kind,label,flag])=>`<button class="option ${prefs[flag]!==false?'selected':''}" data-action="person-off-type" data-kind="${kind}" aria-pressed="${prefs[flag]!==false}"><span class="option-left">${label}</span>${prefs[flag]!==false?'✓':'Ocult'}</button>`).join('')}
+ function filterMarkup(state,mine=false){
+  const prefs=state.preferences,available=people(state).filter(p=>(!mine||p.key===prefs.mePerson)&&hasData(state,p.key)),selected=prefs.visibleTimeOffPeople??available.map(p=>p.key);
+  return `<div class="sheet-section-label">Horari laboral</div><p class="settings-note">Festius, vacances i altres absències a Any i Mes. Franges de feina a Setmana.</p>${[['holiday','Festius personals','showPersonalHolidays'],['vacation','Vacances personals','showPersonalVacations'],['other','Altres absències','showPersonalOthers'],['work','Franges de feina','showWorkSchedules']].filter(([kind])=>!mine||kind!=='work').map(([kind,label,flag])=>`<button class="option ${prefs[flag]!==false?'selected':''}" data-action="person-off-type" data-kind="${kind}" aria-pressed="${prefs[flag]!==false}"><span class="option-left">${label}</span>${prefs[flag]!==false?'✓':'Ocult'}</button>`).join('')}
    ${available.length?`<p class="settings-note">Persones que vols veure:</p>${available.map(p=>`<button class="option ${selected.includes(p.key)?'selected':''}" data-action="person-off-filter" data-person="${esc(p.key)}" aria-pressed="${selected.includes(p.key)}"><span>${esc(p.name)}${prefs.mePerson===p.key?' · Jo':''}<small class="person-category">${p.category}</small><span class="personal-person-colors"><span class="personal-legend" style="border-color:${color(state,p.key,'holiday')}" title="Festius"></span><span class="personal-legend" style="border-color:${color(state,p.key,'vacation')}" title="Vacances"></span></span></span>${selected.includes(p.key)?'✓':'Ocult'}</button>`).join('')}`:'<p class="settings-note">Configura l’horari laboral des de Persones.</p>'}`;
  }
- function legendMarkup(state){
-  return visibleEntries(state).map(p=>`<span class="legend-entry"><span class="personal-legend" style="border-color:${p.color}"></span>${({holiday:'Festius personals',vacation:'Vacances personals',other:'Altres absències'})[p.kind]} · ${esc(p.name)}</span>`).join('');
+ function legendMarkup(state,scope){
+  return visibleEntries(state,undefined,undefined,scope).map(p=>`<span class="legend-entry"><span class="personal-legend" style="border-color:${p.color}"></span>${({holiday:'Festius personals',vacation:'Vacances personals',other:'Altres absències'})[p.kind]} · ${esc(p.name)}</span>`).join('');
  }
  const heading=(title,subtitle)=>`<div class="sheet-heading"><div><h2 class="sheet-title">${esc(title)}</h2><p class="sheet-subtitle">${esc(subtitle)}</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">×</button></div>`;
  function sections(state,key){

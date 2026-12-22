@@ -875,7 +875,7 @@ input::-webkit-datetime-edit {min-width:0;max-width:100%;padding:0;}
 .year-overview {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),180px));justify-content:space-evenly;gap:10px;}
 .year-month {display:flex;flex-direction:column;justify-content:flex-start;min-width:0;width:100%;padding:3px;border:0;background:transparent;color:inherit;text-align:left;}
 .year-month-title {display:block;margin-bottom:5px;font-size:calc(15px * var(--font-scale,1));font-weight:780;text-transform:none;}
-@media(hover:hover){.year-month:hover .year-month-title {text-decoration:underline;}}
+@media(hover:hover){button.year-month:hover .year-month-title {text-decoration:underline;}}
 .year-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;}
 .year-day {display:flex;flex-direction:column;align-items:stretch;gap:1px;min-width:0;min-height:28px;padding:1px;}
 .year-day-number {align-self:center;min-width:17px;line-height:16px;text-align:center;border-radius:50%;font-size:calc(10px * var(--font-scale,1));font-weight:650;}
@@ -1264,3 +1264,17 @@ input::-webkit-datetime-edit {min-width:0;max-width:100%;padding:0;}
 .personal-day-list > summary {cursor:pointer;color:var(--text-secondary);padding:5px 0;}
 .personal-day-list > summary:focus-visible {outline:2px solid var(--accent);outline-offset:3px;}
 .person-day-comment-form textarea {width:100%;resize:vertical;font:inherit;background:var(--field-background);color:var(--text-primary);border:1px solid var(--separator);border-radius:8px;padding:10px;}
+.personal-paint-year-tools {position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px));z-index:26;}
+.personal-paint-year-tools .personal-paint-toggle {display:grid;place-items:center;width:34px;height:34px;padding:0;}
+:root[data-theme] .personal-paint-toggle[aria-pressed="true"] {background:var(--accent);border-color:var(--accent);color:var(--on-accent);}
+button.year-day {border:0;background:transparent;color:inherit;}
+button.year-day:focus-visible {z-index:8;}
+@media(hover:hover){button.year-day:hover .year-day-number {text-decoration:underline;}}
+.person-paint-choices {min-inline-size:0;border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+.person-paint-choices legend {padding:0;margin-bottom:8px;font-weight:650;}
+.person-paint-choices .option {justify-content:flex-start;gap:7px;margin:0;cursor:pointer;}
+.person-paint-choices .option:has(:checked) {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}
+.person-paint-choices .option:has(:disabled) {opacity:.55;cursor:default;}
+.person-paint-choices .legend-color {flex-shrink:0;}
+.person-paint-form:not(:has([value="vacation"]:checked)) .person-paint-limit,
+.person-paint-form:has([value="none"]:checked) .person-paint-comment {display:none;}

@@ -165,3 +165,30 @@ test('les llistes de cada categoria són plegades en obrir l’any i es reobre l
  assert.equal(s.api.get(s.state,s.key,2026).otherComments[date],'Comentari desat');
  assert.equal(s.api.get(s.state,s.key,2026).vacationComments[date],undefined);
 });
+
+test('pintar un dia només edita la persona identificada i comparteix el saldo anual',()=>{
+ const s=setup(),day='2026-12-19',next='2026-12-20';
+ const paint=(date,kind,fields={},key=s.key)=>s.api.paintDay(s.state,key,date,s.values({kind,...fields}),s.id);
+ assert.ok(paint(day,'holiday',{},'guardian:r'));
+ assert.ok(paint(day,'vacation'));
+ assert.deepEqual(s.state.personTimeOff,{});
+ assert.equal(paint(day,'vacation',{vacationAllowance:'1',comment:'Cap de setmana'}),'');
+ assert.equal(s.api.used(s.state,s.key,2026),1);
+ assert.equal(s.api.get(s.state,s.key,2026).vacationComments[day],'Cap de setmana');
+ assert.equal(paint(next,'holiday',{comment:'Festiu local'}),'');
+ const before=JSON.stringify(s.state);
+ assert.match(paint(next,'vacation'),/màxim anual/);
+ assert.equal(JSON.stringify(s.state),before);
+ assert.match(s.api.paintForm(s.state,s.key,next,'Diumenge'),/value="vacation"[^>]+disabled/);
+ assert.equal(paint(day,'other',{comment:'Nota nova'}),'');
+ assert.equal(s.api.used(s.state,s.key,2026),0);
+ assert.equal(s.api.get(s.state,s.key,2026).otherComments[day],'Nota nova');
+ assert.equal(s.api.get(s.state,s.key,2026).vacationComments[day],undefined);
+ assert.equal(paint(day,'none'),'');
+ assert.equal(s.api.get(s.state,s.key,2026).otherComments[day],undefined);
+ assert.equal(s.api.get(s.state,s.key,2026).holidayComments[next],'Festiu local');
+ assert.equal(paint('2027-01-02','vacation',{vacationAllowance:'3'}),'');
+ assert.equal(s.api.get(s.state,s.key,2027).vacationAllowance,3);
+ assert.equal(s.api.get(s.state,s.key,2026).vacationAllowance,1);
+ assert.deepEqual(plain(s.personal.clean(plain(s.state.personTimeOff),s.state.children,s.state.guardians)),plain(s.state.personTimeOff));
+});
