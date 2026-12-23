@@ -877,8 +877,8 @@ input::-webkit-datetime-edit {min-width:0;max-width:100%;padding:0;}
 .year-month-title {display:block;margin-bottom:5px;font-size:calc(15px * var(--font-scale,1));font-weight:780;text-transform:none;}
 @media(hover:hover){button.year-month:hover .year-month-title {text-decoration:underline;}}
 .year-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;}
-.year-day {display:flex;flex-direction:column;align-items:stretch;gap:1px;min-width:0;min-height:28px;padding:1px;}
-.year-day-number {align-self:center;min-width:17px;line-height:16px;text-align:center;border-radius:50%;font-size:calc(10px * var(--font-scale,1));font-weight:650;}
+.year-day {--year-day-padding:1px;--year-day-number-height:16px;display:flex;flex-direction:column;align-items:stretch;gap:1px;min-width:0;min-height:28px;padding:var(--year-day-padding);}
+.year-day-number {align-self:center;min-width:17px;line-height:var(--year-day-number-height);text-align:center;border-radius:50%;font-size:calc(10px * var(--font-scale,1));font-weight:650;}
 .year-day.today .year-day-number {background:transparent;color:inherit;border-radius:0;font-weight:800;}
 .year-month .month-mini {grid-template-rows:minmax(0,1fr);height:10px;gap:1px;}
 .year-month .month-mini-child {display:none;}
@@ -981,8 +981,8 @@ input::-webkit-datetime-edit {min-width:0;max-width:100%;padding:0;}
 
 /* Mes: sis setmanes dins de l’espai visible, sense comptar el títol repetit. */
 .month-sequence .month-grid {grid-auto-rows:var(--month-week-height,auto);}
-.month-sequence .month-grid .day-cell {height:100%;min-height:0;padding:4px 2px;gap:1px;}
-.month-sequence .month-grid .day-top {flex:0 0 auto;min-height:0;height:min(30px,calc(var(--month-week-height,100px) * .3));}
+.month-sequence .month-grid .day-cell {--month-day-padding-block:4px;--month-day-number-height:min(30px,calc(var(--month-week-height,100px) * .3));height:100%;min-height:0;padding:var(--month-day-padding-block) 2px;gap:1px;}
+.month-sequence .month-grid .day-top {flex:0 0 auto;min-height:0;height:var(--month-day-number-height);}
 .month-sequence .month-grid .day-number {height:100%;font-size:min(calc(18px * var(--font-scale,1)),calc(var(--month-week-height,100px) * .24));}
 .month-grid .day-top {justify-content:center;position:relative;}
 .month-grid .change-dot {position:absolute;right:3px;top:50%;transform:translateY(-50%);}
@@ -1290,13 +1290,17 @@ button.year-day:focus-visible {z-index:8;}
   --featured-mark-width:8px;
   --featured-mark-min-height:7px;
   position:absolute;
-  inset-block:0;
+  inset-block:calc(var(--month-day-padding-block,4px) + var(--month-day-number-height,30px) + 2px) 0;
   inset-inline-start:1px;
   width:min(calc(2 * var(--featured-mark-width)),calc(var(--featured-mark-width) * var(--featured-lanes)));
-  z-index:8;
+  z-index:6;
   pointer-events:none;
 }
-.year-day .featured-event-marks {--featured-mark-width:6px;--featured-mark-min-height:5px;}
+.year-day .featured-event-marks {
+  --featured-mark-width:6px;
+  --featured-mark-min-height:5px;
+  inset-block-start:calc(var(--year-day-padding) + var(--year-day-number-height) + 2px);
+}
 .featured-event-mark {
   position:absolute;
   inset-inline-start:calc(100% * var(--featured-lane) / var(--featured-lanes));
