@@ -1286,9 +1286,27 @@ button.year-day:focus-visible {z-index:8;}
 .featured-all-day input:checked {background:var(--accent);border-color:var(--accent);}
 .featured-all-day input:checked::before {inset-inline-start:auto;inset-inline-end:2px;}
 .featured-event-form input[type="color"] {min-height:46px;}
-.featured-event-marks {position:absolute;inset-block:0;inset-inline-start:0;width:min(9px,calc(3px * var(--featured-lanes)));z-index:8;pointer-events:none;}
-.year-day .featured-event-marks {width:min(5px,calc(2px * var(--featured-lanes)));}
-.featured-event-mark {position:absolute;inset-inline-start:calc(100% * var(--featured-lane) / var(--featured-lanes));width:calc(100% / var(--featured-lanes));top:min(var(--featured-top),calc(100% - 2px));height:max(2px,var(--featured-size));background:var(--featured-color);border-radius:1px;}
+.featured-event-marks {
+  --featured-mark-width:8px;
+  --featured-mark-min-height:7px;
+  position:absolute;
+  inset-block:0;
+  inset-inline-start:1px;
+  width:min(calc(2 * var(--featured-mark-width)),calc(var(--featured-mark-width) * var(--featured-lanes)));
+  z-index:8;
+  pointer-events:none;
+}
+.year-day .featured-event-marks {--featured-mark-width:6px;--featured-mark-min-height:5px;}
+.featured-event-mark {
+  position:absolute;
+  inset-inline-start:calc(100% * var(--featured-lane) / var(--featured-lanes));
+  width:calc(100% / var(--featured-lanes));
+  top:min(var(--featured-top),calc(100% - var(--featured-mark-min-height)));
+  height:max(var(--featured-mark-min-height),var(--featured-size));
+  background:var(--featured-color);
+  border-radius:2px;
+  box-shadow:0 0 0 1px var(--surface),inset 0 0 0 1px color-mix(in srgb,var(--featured-color) 45%,var(--text-primary));
+}
 
 .week-child-headers.has-featured-events,.week-date-columns.has-featured-events {grid-template-columns:min(86px,calc(60% / (var(--week-child-count) + .6))) repeat(var(--week-child-count),minmax(0,1fr));}
 .week-child-headers.featured-only,.week-date-columns.featured-only {grid-template-columns:minmax(0,1fr);}
