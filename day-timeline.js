@@ -124,6 +124,22 @@
     }).join('');
     return columns;
   }
+  function featuredButton(item,date,body,style=''){
+    const {event}=item,label=window.featuredEvents.label(item);
+    const description=event.notes?label+'. '+event.notes:label;
+    return `<button type="button" class="featured-week-event" data-action="featured-event-open" data-event="${escape(event.id)}" data-date="${escape(date)}" style="--featured-color:${event.color};${style}" title="${escape(description)}" aria-label="${escape(description)}">${body}</button>`;
+  }
+  function featuredHeading(items,date){
+    const allDay=items.filter(item=>item.event.allDay);
+    return `<div class="featured-week-heading"><span class="week-child-label">Destacats</span>${allDay.length?`<div class="featured-week-all-day">${allDay.map(item=>featuredButton(item,date,`<span>${escape(item.event.name)}</span>`)).join('')}</div>`:''}</div>`;
+  }
+  function featuredColumn(items,date,height,scale){
+    const timed=items.filter(item=>!item.event.allDay).map(item=>({item,start:item.start,end:Math.max(item.end,item.start+1),priority:0}));
+    return `<div class="day-time-column featured-week-column" style="height:${height}px" aria-label="Esdeveniments destacats">${stackTimedBlocks(timed).map(({item,depth,layer})=>{
+      const time=fmt(item.start)+(item.start===item.end?'':'–'+fmt(item.end));
+      return featuredButton(item,date,`<strong>${escape(item.event.name)}</strong><small>${time}</small>`,`--featured-y:${item.start*scale}px;--featured-height:${(item.end-item.start)*scale}px;--featured-indent:min(${Math.min(depth,8)*4}px,45%);--featured-layer:${layer}`);
+    }).join('')}</div>`;
+  }
   function renderWeek(startDate,days,children,zoom=50,focusDate='',todayDate='',minimumHeight=0) {
     const safeZoom=[25,50,75,100,125,150].includes(zoom)?zoom:50;
     // Omple l'espai disponible sense retallar l'escala demanada amb el zoom.
@@ -134,12 +150,13 @@
     const ticks=Array.from({length:DAY_MINUTES/tickStep+1},(_,i)=>
       `<span class="day-time-tick" style="top:${i*tickStep*pxPerMinute}px">${fmt(i*tickStep)}</span>`).join('');
     const childHeaders=children.map(c=>`<span class="week-child-label">${escape(c.name)}</span>`).join('');
+    const featuredClass=day=>day.featuredEvents?.length?' has-featured-events'+(children.length?'':' featured-only'):'';
     const head=days.map(day=>`<div class="week-day-header${day.date===todayDate?' today':''}" data-date="${escape(day.date)}">
       <button type="button" class="week-date-button${day.dayOff?' is-day-off':''}" data-action="focus-week-day" data-date="${escape(day.date)}" ${day.date===todayDate?'aria-current="date"':''} title="Mostra el dia ${escape(day.label)}">${escape(day.label)}</button>
-      <div class="week-child-headers" style="--week-child-count:${columnCount}">${childHeaders}</div>
+      <div class="week-child-headers${featuredClass(day)}" style="--week-child-count:${columnCount}">${day.featuredEvents?.length?featuredHeading(day.featuredEvents,day.date):''}${childHeaders}</div>
     </div>`).join('');
-    const dayColumns=days.map(day=>`<div class="week-date-columns${day.date===todayDate?' today':''}" data-date="${escape(day.date)}" style="height:${height}px;--week-child-count:${columnCount}" aria-label="${escape(day.label)}">
-      ${children.length?buildColumns(day.date,children,day.activities,day.nightSegments,height,pxPerMinute,day.customSlots,day.rotatingSlots,true):`<div class="day-time-column" style="height:${height}px"></div>`}</div>`).join('');
+    const dayColumns=days.map(day=>`<div class="week-date-columns${day.date===todayDate?' today':''}${featuredClass(day)}" data-date="${escape(day.date)}" style="height:${height}px;--week-child-count:${columnCount}" aria-label="${escape(day.label)}">
+      ${day.featuredEvents?.length?featuredColumn(day.featuredEvents,day.date,height,pxPerMinute):''}${children.length?buildColumns(day.date,children,day.activities,day.nightSegments,height,pxPerMinute,day.customSlots,day.rotatingSlots,true):day.featuredEvents?.length?'':`<div class="day-time-column" style="height:${height}px"></div>`}</div>`).join('');
     return `<section class="week-timeline" aria-label="Setmana de 24 hores des de ${escape(startDate)}">
       <div class="week-sticky-head"><div class="week-sticky-head-viewport"></div></div>
       <div class="day-timeline-viewport week-timeline-viewport" tabindex="0" role="region"

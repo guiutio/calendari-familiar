@@ -111,7 +111,7 @@ test('identitats d’escoles amb separadors no col·lideixen i la PWA inclou el 
  const s=setup();s.data.activities=[{...s.data.activities[0],id:'b:c',schoolId:'a'},{...s.data.activities[0],id:'c',schoolId:'a:b'}];
  const all=s.api.apply(s.state,s.date,s.state.children,s.data).activities;assert.notEqual(all[0].dateBlock,all[1].dateBlock);
  const version=JSON.parse(read('package.json')).version;assert.ok(read('index.html').includes(`date-blocks.js?v=${version}`));assert.ok(read('sw.js').includes(`date-blocks.js?v=${version}`));
- assert.match(read('styles.css'),/\.week-add-block \{position:fixed;/);assert.match(read('src/app.ts'),/data-action="date-block-add" aria-label="Afegeix una franja"/);
+ assert.match(read('styles.css'),/\.week-add-block \{position:fixed;/);assert.match(read('src/app.ts'),/data-action="calendar-add" aria-label=/);
 });
 
 test('les franges renderitzades mantenen referències d’edició, notes i tutors sense injectar HTML',()=>{
