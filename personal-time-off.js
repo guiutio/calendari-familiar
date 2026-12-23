@@ -184,9 +184,10 @@
   return `<div class="sheet-section-label">${includeWork?'Horari laboral':'Calendari personal'}</div>${flags.map(([kind,label,flag])=>`<button class="option ${prefs[flag]!==false?'selected':''}" data-action="person-off-type" data-kind="${kind}" aria-pressed="${prefs[flag]!==false}"><span class="option-left">${label}</span>${prefs[flag]!==false?'✓':'Ocult'}</button>`).join('')}
    ${me&&hasData(state,me.key)?`<button class="option ${selected?'selected':''}" data-action="person-off-filter" data-person="${esc(me.key)}" aria-pressed="${Boolean(selected)}"><span>${esc(me.name)} · Jo</span>${selected?'✓':'Ocult'}</button>`:'<p class="settings-note">Configura el teu perfil a Persones → Jo.</p>'}`;
  }
- function legendMarkup(state,scope){
-  return visibleEntries(state,undefined,undefined,scope).map(p=>`<span class="legend-entry"><span class="personal-legend" style="border-color:${p.color}"></span>${({holiday:'Festius personals',vacation:'Vacances personals',other:'Altres absències'})[p.kind]} · ${esc(p.name)}</span>`).join('');
+ function legendEntriesMarkup(entries){
+  return Array.from(entries,p=>`<span class="legend-entry"><span class="personal-legend" style="border-color:${p.color}"></span>${({holiday:'Festius personals',vacation:'Vacances personals',other:'Altres absències'})[p.kind]} · ${esc(p.name)}</span>`).join('');
  }
+ function legendMarkup(state,scope){return legendEntriesMarkup(visibleEntries(state,undefined,undefined,scope));}
  const heading=(title,subtitle)=>`<div class="sheet-heading"><div><h2 class="sheet-title">${esc(title)}</h2><p class="sheet-subtitle">${esc(subtitle)}</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">×</button></div>`;
  function sections(state,key){
   if(window.personalYears)return window.personalYears.sections(state,key);
@@ -212,5 +213,5 @@
   const p=person(state,key),v=get(state,key).vacations.find(v=>v.id===id);if(!p||(id&&!v))return '';
   return heading(v?'Edita vacances':'Afegeix vacances',p.name)+`<form data-person-vacation-form="true" data-person="${esc(key)}" data-period="${esc(v?.id??'')}"><div class="school-form-fields"><div class="field"><label>Nom del període<input type="text" name="name" maxlength="120" value="${esc(v?.name??'Vacances')}" required></label></div><div class="form-row"><div class="field"><label>Data d’inici<input type="date" name="startDate" value="${v?.startDate??today}" required></label></div><div class="field"><label>Data final<input type="date" name="endDate" value="${v?.endDate??today}" required></label></div></div></div><p class="settings-note">L’inici i el final estan inclosos.</p><div class="action-row"><button type="submit" class="primary-btn">Desa el període</button><button type="button" class="soft-btn" data-action="person-time-off" data-person="${esc(key)}">Cancel·la</button></div></form>`;
  }
- window.personalTimeOff={valid,color,setColor,people,person,get,clean,cleanPreferences,hasData,setHolidays,saveVacation,deleteVacation,removePerson,showAll,filtered,mergeRanges,visibleEntries,calendarEntries,marks,filterMarkup,legendMarkup,sections,panel,holidayPicker,vacationForm};
+ window.personalTimeOff={valid,color,setColor,people,person,get,clean,cleanPreferences,hasData,setHolidays,saveVacation,deleteVacation,removePerson,showAll,filtered,mergeRanges,visibleEntries,calendarEntries,marks,filterMarkup,legendEntriesMarkup,legendMarkup,sections,panel,holidayPicker,vacationForm};
 })();

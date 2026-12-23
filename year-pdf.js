@@ -104,6 +104,8 @@
   }
 
   async function drawLegend(doc,root,heading,makePage,draw=null,top=0){
+    const groups=select(root,'.year-legend-group');
+    if(!groups.length)return;
     const compact=Boolean(draw);
     function newPage(){
       draw=makePage(doc.addPage());
@@ -116,7 +118,7 @@
     const columns=compact?3:2,colWidth=(draw.width-MARGIN*2-(columns-1)*COLUMN_GAP)/columns;
     const size=compact?9.5:10.5,detailsSize=compact?8.2:9,lineHeight=compact?12:14,detailsHeight=compact?10:12;
     const headingHeight=compact?22:32;
-    for(const group of select(root,'.year-legend-group')){
+    for(const group of groups){
       const title=group.querySelector('h3').textContent;
       const entries=select(group,'.legend-entry');
       for(let i=0;i<entries.length;i+=columns){
@@ -124,9 +126,11 @@
           const swatch=entry.firstElementChild,outline=swatch.classList.contains('personal-legend');
           const color=swatch.classList.contains('holy-week')?'#c29712':swatch.classList.contains('legend-empty')?'#e5e5ea':
             (outline?swatch.style.borderColor:swatch.style.backgroundColor);
-          const name=entry.querySelector('.year-event-name')?.textContent??entry.textContent;
+          const symbol=swatch.classList.contains('legend-child-symbol')?swatch.textContent:'';
+          const name=entry.querySelector('.year-event-name,.legend-child-name')?.textContent??entry.textContent;
           const details=entry.querySelector('.year-event-details')?.textContent;
-          return {lines:draw.wrap(name.trim(),colWidth-14,size),details:details?draw.wrap(details,colWidth-14,detailsSize):[],color,outline};
+          const inset=symbol?17:13;
+          return {lines:draw.wrap(name.trim(),colWidth-inset-1,size),details:details?draw.wrap(details,colWidth-inset-1,detailsSize):[],color,outline,symbol,inset};
         });
         const height=Math.max(...row.map(item=>item.lines.length*lineHeight+item.details.length*detailsHeight))+(compact?5:9);
         let showHeading=i===0;
@@ -137,10 +141,11 @@
         }
         for(const [col,item] of row.entries()){
           const x=MARGIN+col*(colWidth+COLUMN_GAP);
-          if(item.outline)draw.outline(x,top+1.8,7.4,7.4,item.color);
+          if(item.symbol)await draw.legendText(item.symbol,x+6,top,size,INK,true);
+          else if(item.outline)draw.outline(x,top+1.8,7.4,7.4,item.color);
           else draw.rect(x,top+1.8,item.details.length?4:7.4,item.details.length?10:7.4,item.color);
-          for(const [n,value] of item.lines.entries())await draw.legendText(value,x+13,top+n*lineHeight,size);
-          for(const [n,value] of item.details.entries())await draw.legendText(value,x+13,top+item.lines.length*lineHeight+n*detailsHeight,detailsSize,MUTED);
+          for(const [n,value] of item.lines.entries())await draw.legendText(value,x+item.inset,top+n*lineHeight,size);
+          for(const [n,value] of item.details.entries())await draw.legendText(value,x+item.inset,top+item.lines.length*lineHeight+n*detailsHeight,detailsSize,MUTED);
         }
         top+=height;
       }

@@ -69,7 +69,7 @@ function inReducedWindow(sessions, window) {
     return sessions.every(a => a.startTime >= window.startTime && a.endTime <= window.endTime);
 }
 const $app = document.getElementById('app');
-const APP_VERSION = '0.36.0';
+const APP_VERSION = '0.36.1';
 const TIMELINE_ZOOM_LEVELS = [25, 50, 75, 100, 125, 150];
 const FONT_SIZE_OPTIONS = ['normal', 'large', 'xlarge'];
 const FONT_SIZE_LABELS = { normal: 'Normal', large: 'Gran', xlarge: 'Molt gran' };
@@ -750,7 +750,7 @@ function layout(content) {
   </aside>${tab === 'calendar' ? calendarControls() + calendarNavigation() : ''}<main class="main-area"><div class="content">${tab !== 'calendar' && tab !== 'settings' ? `<nav aria-label="Torna a configuració"><button type="button" class="school-breadcrumb settings-back" data-action="tab" data-tab="settings">${icon('chevronLeft', 17)} Configuració</button></nav>` : ''}${content}</div></main>
   ${tab === 'calendar' ? `<button type="button" class="week-add-block" data-action="calendar-add" aria-label="${calendarView === 'week' ? 'Afegeix al calendari' : 'Afegeix un esdeveniment destacat'}" title="${calendarView === 'week' ? 'Afegeix al calendari' : 'Afegeix un esdeveniment destacat'}">+</button>` : ''}<nav class="mobile-tabs" aria-label="Navegació principal">${calendarViewButtons('mobile')}${tab === 'calendar' ? calendarControls(true) : ''}${navButton('settings', 'Configuració', 'settings', 'mobile')}</nav></div>${sheet ? sheetMarkup() : ''}<div id="toast-region" aria-live="polite"></div>`;
 }
-function monthPanel(index, children, today, printing = false) {
+function monthPanel(index, children, today, printing = false, legend) {
     const year = Math.floor(index / 12), month = index - year * 12;
     const firstDay = (new Date(year, month, 1, 12).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -764,12 +764,41 @@ function monthPanel(index, children, today, printing = false) {
         // Els espais dels altres mesos només alineen els dies: no repeteixen cap data ni assignació.
         if (offset < firstDay || offset >= firstDay + daysInMonth)
             return `<span class="month-empty-cell" aria-hidden="true"></span>`;
-        const personalMarks = outlineEntries.length ? personalTimeOff.marks(outlineEntries, date, monthStart, monthEnd) : { html: '', label: '' };
+        const personalMarks = outlineEntries.length ? personalTimeOff.marks(outlineEntries, date, monthStart, monthEnd) : { html: '', label: '', items: [] };
         const eventMarks = featured?.has(date) ? featuredEvents.marks(featured.get(date)) : null;
         const monthEdges = monthDayUI.outline(date, year, month, i, totalCells, daysInMonth);
         const changed = monthDayUI.hasChanges(state, date);
         const bdays = birthdays(date).filter(c => children.some(child => child.id === c.id));
         const snapshot = monthData(date, children), schoolCount = snapshot.activities.length;
+        if (legend) {
+            for (const activity of snapshot.activities)
+                legend.schools.add(activity.schoolId);
+            for (const child of children) {
+                for (const night of snapshot.nights[child.id] ?? [])
+                    if (night.visible)
+                        legend.guardians.add(night.guardianId);
+                for (const slot of snapshot.slots[child.id] ?? []) {
+                    if (slot.guardianId)
+                        legend.guardians.add(slot.guardianId);
+                    else
+                        legend.unassigned = true;
+                }
+            }
+            for (const slot of snapshot.extra) {
+                if (!slot.visible)
+                    continue;
+                if (slot.guardianId)
+                    legend.guardians.add(slot.guardianId);
+                else
+                    legend.rotations.set(slot.rotationId, slot);
+            }
+            for (const mark of personalMarks.items) {
+                if (mark.kind === 'holy-week')
+                    legend.holyWeek = true;
+                else
+                    legend.personal.set(JSON.stringify([mark.key, mark.kind]), mark);
+            }
+        }
         return `<button type="button" class="day-cell ${date === today ? 'today' : ''} ${monthEdges}" data-action="${personalPaintMode ? 'personal-paint-day' : 'show-calendar-day'}" data-date="${date}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(fullDate(date))}. ${personalMarks.label ? escapeHtml(personalMarks.label) + '. ' : ''}${eventMarks?.label ? escapeHtml(eventMarks.label) + '. ' : ''}${schoolCount ? schoolCount + (schoolCount === 1 ? ' activitat amb horari. ' : ' activitats amb horari. ') : ''}${personalPaintMode ? 'Edita el dia.' : 'Mostra aquest dia a la vista Setmana.'}">
         <span class="day-top"><span class="day-number${state.preferences?.mePerson && workSchedule.isDayOff(state, date) ? ' is-day-off' : ''}">${d.getDate()}</span>${changed ? '<span class="change-dot" title="Canvi puntual"></span>' : ''}</span>
         ${monthDayUI.mini(children, snapshot.nights, snapshot.activities, snapshot.slots, snapshot.extra)}
@@ -1071,15 +1100,19 @@ function yearPanel(year, children, today, printing = false) {
 function yearLegendSection(title, entries) {
     return entries ? `<section class="year-legend-group"><h3>${escapeHtml(title)}</h3><div class="legend">${entries}</div></section>` : '';
 }
-function calendarLegend(printing = false) {
+function calendarLegend(printing = false, month) {
     const showOutlines = calendarView === 'year' || calendarView === 'month';
-    const personalLegend = showOutlines && state.personTimeOff ? personalTimeOff.legendMarkup(state, { mine: true, editing: personalPaintMode && !printing }) : '';
-    const holyWeekLegend = showOutlines && state.preferences.showHolyWeek ? '<span class="legend-entry"><span class="personal-legend holy-week" aria-hidden="true"></span>Setmana Santa</span>' : '';
-    const schools = state.schools.filter(s => state.preferences.visibleSchools.includes(s.id)).map(s => `<span class="legend-entry"><span class="legend-color" style="background:${s.color}"></span>${escapeHtml(s.name)}</span>`).join('');
-    const guardians = state.guardians.filter(g => state.preferences.visibleGuardians.includes(g.id)).map(g => `<span class="legend-entry"><span class="legend-color" style="background:${g.color}"></span>${escapeHtml(g.name)}</span>`).join('');
-    const unassigned = '<span class="legend-entry"><span class="legend-color legend-empty"></span>Sense assignar</span>';
+    const personalLegend = month ? personalTimeOff.legendEntriesMarkup(month.personal.values()) :
+        showOutlines && state.personTimeOff ? personalTimeOff.legendMarkup(state, { mine: true, editing: personalPaintMode && !printing }) : '';
+    const holyWeekLegend = (month?.holyWeek ?? (showOutlines && state.preferences.showHolyWeek)) ? '<span class="legend-entry"><span class="personal-legend holy-week" aria-hidden="true"></span>Setmana Santa</span>' : '';
+    const colorEntry = (name, color) => `<span class="legend-entry"><span class="legend-color" style="background:${color}"></span>${escapeHtml(name)}</span>`;
+    const schools = state.schools.filter(s => month ? month.schools.has(s.id) : state.preferences.visibleSchools.includes(s.id)).map(s => colorEntry(s.name, s.color)).join('');
+    const guardians = state.guardians.filter(g => month ? month.guardians.has(g.id) : state.preferences.visibleGuardians.includes(g.id)).map(g => colorEntry(g.name, g.color)).join('');
+    const unassigned = (!month || month.unassigned) ? '<span class="legend-entry"><span class="legend-color legend-empty"></span>Sense assignar</span>' : '';
     if (printing) {
-        return yearLegendSection('Escoles', schools) + yearLegendSection('Tutors i responsables', guardians + unassigned) +
+        const children = month?.children.map(child => `<span class="legend-entry"><span class="legend-child-symbol" aria-hidden="true">${escapeHtml(monthDayUI.childSymbol(child))}</span><span class="legend-child-name">${escapeHtml(child.name)}</span></span>`).join('') ?? '';
+        const rotations = month ? Array.from(month.rotations.values(), slot => colorEntry(slot.rotationName, slot.color)).join('') : '';
+        return yearLegendSection('Fills', children) + yearLegendSection('Escoles', schools) + yearLegendSection('Tutors i responsables', guardians + unassigned) + yearLegendSection('Rotacions', rotations) +
             yearLegendSection('Calendari laboral', personalLegend) + yearLegendSection('Calendari general', holyWeekLegend);
     }
     return `<div class="legend">${state.extracurricularCourses?.length ? extracurricular.legend(state) : ''}${schools}${guardians}${personalLegend}${holyWeekLegend}${unassigned}</div>`;
@@ -1957,12 +1990,14 @@ async function exportYearPdf() {
     await prepareCalendarPdf(year, source.content);
 }
 async function exportMonthsPdf(year, selected) {
-    const today = localDate(new Date()), children = activeChildren(), legend = calendarLegend(true);
+    const today = localDate(new Date()), children = activeChildren();
     const source = document.createElement('template');
     source.innerHTML = selected.map(month => {
         const first = localDate(new Date(year, month, 1, 12)), last = localDate(new Date(year, month + 1, 0, 12));
         const name = months[month];
-        return `<section class="month-pdf-page" data-month-title="${escapeHtml(name.charAt(0).toUpperCase() + name.slice(1) + ' ' + year)}">${monthPanel(year * 12 + month, children, today, true)}${legend}${featuredPdfLegend(first, last)}</section>`;
+        const usage = { children, schools: new Set(), guardians: new Set(), rotations: new Map(), personal: new Map(), holyWeek: false, unassigned: false };
+        const panel = monthPanel(year * 12 + month, children, today, true, usage);
+        return `<section class="month-pdf-page" data-month-title="${escapeHtml(name.charAt(0).toUpperCase() + name.slice(1) + ' ' + year)}">${panel}${calendarLegend(true, usage)}${featuredPdfLegend(first, last)}</section>`;
     }).join('');
     await prepareCalendarPdf(year, source.content, true);
 }
