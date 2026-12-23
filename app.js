@@ -69,7 +69,7 @@ function inReducedWindow(sessions, window) {
     return sessions.every(a => a.startTime >= window.startTime && a.endTime <= window.endTime);
 }
 const $app = document.getElementById('app');
-const APP_VERSION = '0.35.1';
+const APP_VERSION = '0.35.2';
 const TIMELINE_ZOOM_LEVELS = [25, 50, 75, 100, 125, 150];
 const FONT_SIZE_OPTIONS = ['normal', 'large', 'xlarge'];
 const FONT_SIZE_LABELS = { normal: 'Normal', large: 'Gran', xlarge: 'Molt gran' };
@@ -1067,11 +1067,21 @@ function yearPanel(year, children, today, printing = false) {
     const current = year === Number(today.slice(0, 4));
     return `<section class="year-panel" data-year-index="${year}" aria-label="Any ${year}"><h2 class="year-section-title"${current ? ' data-current-period' : ''}>${year}</h2>${yearOverview(year, children, today, printing)}</section>`;
 }
+function yearLegendSection(title, entries) {
+    return entries ? `<section class="year-legend-group"><h3>${escapeHtml(title)}</h3><div class="legend">${entries}</div></section>` : '';
+}
 function calendarLegend(printing = false) {
     const showOutlines = calendarView === 'year' || calendarView === 'month';
     const personalLegend = showOutlines && state.personTimeOff ? personalTimeOff.legendMarkup(state, { mine: true, editing: personalPaintMode && !printing }) : '';
     const holyWeekLegend = showOutlines && state.preferences.showHolyWeek ? '<span class="legend-entry"><span class="personal-legend holy-week" aria-hidden="true"></span>Setmana Santa</span>' : '';
-    return `<div class="legend">${!printing && state.extracurricularCourses?.length ? extracurricular.legend(state) : ''}${state.schools.filter(s => state.preferences.visibleSchools.includes(s.id)).map(s => `<span class="legend-entry"><span class="legend-color" style="background:${s.color}"></span>${escapeHtml(s.name)}</span>`).join('')}${state.guardians.filter(g => state.preferences.visibleGuardians.includes(g.id)).map(g => `<span class="legend-entry"><span class="legend-color" style="background:${g.color}"></span>${escapeHtml(g.name)}</span>`).join('')}${personalLegend}${holyWeekLegend}<span class="legend-entry"><span class="legend-color legend-empty"></span>Sense assignar</span></div>`;
+    const schools = state.schools.filter(s => state.preferences.visibleSchools.includes(s.id)).map(s => `<span class="legend-entry"><span class="legend-color" style="background:${s.color}"></span>${escapeHtml(s.name)}</span>`).join('');
+    const guardians = state.guardians.filter(g => state.preferences.visibleGuardians.includes(g.id)).map(g => `<span class="legend-entry"><span class="legend-color" style="background:${g.color}"></span>${escapeHtml(g.name)}</span>`).join('');
+    const unassigned = '<span class="legend-entry"><span class="legend-color legend-empty"></span>Sense assignar</span>';
+    if (printing) {
+        return yearLegendSection('Escoles', schools) + yearLegendSection('Tutors i responsables', guardians + unassigned) +
+            yearLegendSection('Calendari laboral', personalLegend) + yearLegendSection('Calendari general', holyWeekLegend);
+    }
+    return `<div class="legend">${state.extracurricularCourses?.length ? extracurricular.legend(state) : ''}${schools}${guardians}${personalLegend}${holyWeekLegend}${unassigned}</div>`;
 }
 function calendarPage() {
     const today = localDate(new Date()), children = activeChildren();
@@ -1922,12 +1932,12 @@ async function exportYearPdf() {
     const events = state.preferences.showFeaturedEvents === false ? [] : (state.featuredEvents ?? []).filter(event => event.startDate <= last && event.endDate >= first &&
         (event.allDay || event.startDate >= first || event.endDate !== first || event.endTime !== '00:00'));
     events.sort((a, b) => a.startDate.localeCompare(b.startDate) || (a.startTime ?? '').localeCompare(b.startTime ?? '') || a.name.localeCompare(b.name));
-    const eventLegend = events.length ? `<section class="year-print-events"><h3>Esdeveniments destacats</h3><div class="legend">${events.map(event => {
+    const eventLegend = yearLegendSection('Esdeveniments destacats', events.map(event => {
         const start = shortDate(event.startDate) + (event.allDay ? '' : ' ' + event.startTime);
         const end = shortDate(event.endDate) + (event.allDay ? '' : ' ' + event.endTime);
         const details = start + ' - ' + end + (event.allDay ? ' · Tot el dia' : '');
         return `<span class="legend-entry"><span class="legend-color" style="background:${event.color}" aria-hidden="true"></span><span class="year-event-name">${escapeHtml(event.name)}</span><span class="year-event-details">${escapeHtml(details)}</span></span>`;
-    }).join('')}</div></section>` : '';
+    }).join(''));
     const source = document.createElement('template');
     source.innerHTML = yearPanel(year, activeChildren(), localDate(new Date()), true) +
         `<section class="year-print-legend"><h2>Llegenda · ${year}</h2>${calendarLegend(true)}${eventLegend}</section>`;

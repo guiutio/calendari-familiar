@@ -85,13 +85,9 @@
       top=86;
     }
     header();
-    const groups=[
-      {selector:'.year-print-legend > .legend > .legend-entry',title:'',marks:false},
-      {selector:'.year-print-events .legend-entry',title:'Esdeveniments destacats',marks:true}
-    ];
-    for(const group of groups){
-      const entries=select(root,group.selector);
-      if(!entries.length)continue;
+    for(const group of select(root,'.year-legend-group')){
+      const title=group.querySelector('h3').textContent;
+      const entries=select(group,'.legend-entry');
       const colWidth=(draw.width-MARGIN*2-COLUMN_GAP)/2;
       for(let i=0;i<entries.length;i+=2){
         const row=entries.slice(i,i+2).map(entry=>{
@@ -103,13 +99,15 @@
           return {lines:draw.wrap(name.trim(),colWidth-14,10.5),details:details?draw.wrap(details,colWidth-14,9):[],color,outline};
         });
         const height=Math.max(...row.map(item=>item.lines.length*14+item.details.length*12))+9;
-        const showHeading=i===0&&Boolean(group.title);
-        if(top+height+(showHeading?32:0)>draw.height-MARGIN){draw=makePage(doc.addPage());header();}
-        if(showHeading){top+=10;draw.text(group.title,MARGIN,top,13,{bold:true});top+=22;}
+        let showHeading=i===0;
+        if(top+height+(showHeading?32:0)>draw.height-MARGIN){
+          draw=makePage(doc.addPage());header();showHeading=true;
+        }
+        if(showHeading){top+=10;draw.text(title,MARGIN,top,13,{bold:true});top+=22;}
         for(const [col,item] of row.entries()){
           const x=MARGIN+col*(colWidth+COLUMN_GAP);
           if(item.outline)draw.outline(x,top+1.8,7.4,7.4,item.color);
-          else draw.rect(x,top+1.8,group.marks?4:7.4,group.marks?10:7.4,item.color);
+          else draw.rect(x,top+1.8,item.details.length?4:7.4,item.details.length?10:7.4,item.color);
           for(const [n,value] of item.lines.entries())await draw.legendText(value,x+13,top+n*14,10.5);
           for(const [n,value] of item.details.entries())await draw.legendText(value,x+13,top+item.lines.length*14+n*12,9,MUTED);
         }
