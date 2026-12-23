@@ -1327,3 +1327,12 @@ button.year-day:focus-visible {z-index:8;}
 .personal-paint-year-tools .year-pdf-button {min-width:60px;width:auto;min-height:34px;gap:5px;padding:0 8px;justify-content:center;}
 
 .year-pdf-download {display:inline-flex;align-items:center;gap:6px;text-decoration:none;}
+.calendar-controls .year-pdf-button {min-width:60px;width:auto;gap:5px;padding:0 8px;}
+.month-pdf-form {display:grid;gap:14px;}
+.month-pdf-form fieldset {min-width:0;margin:0;padding:0;border:0;}
+.month-pdf-form fieldset legend {padding:0 0 5px;font-weight:650;}
+.month-pdf-form label:has(input) {display:flex;align-items:center;gap:8px;min-height:40px;}
+.month-pdf-form input:is([type="checkbox"],[type="radio"]) {width:18px;height:18px;margin:0;}
+.month-pdf-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 8px;}
+.month-pdf-choices:disabled {opacity:.55;}
+@media(max-width:460px){.month-pdf-choices {grid-template-columns:repeat(2,minmax(0,1fr));}}

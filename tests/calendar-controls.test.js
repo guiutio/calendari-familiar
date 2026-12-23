@@ -17,6 +17,7 @@ for(const view of Object.keys(labels))test(`${view}: capçalera corresponent i c
  vm.runInContext(dateHelpers+app.slice(start,end),ctx);
  const title=ctx.calendarNavigation(),controls=ctx.calendarControls();
  assert.equal(controls.includes('data-action="export-year-pdf"'),view==='year');
+ assert.equal(controls.includes('data-action="export-months-pdf"'),view==='month');
   if(view==='month')assert.match(controls,/class="calendar-controls-year" data-calendar-year="2026" data-current-period>2026<\/span><button/);
   else if(view==='week'){
     assert.match(controls,/class="calendar-controls-year calendar-controls-week-title"/);

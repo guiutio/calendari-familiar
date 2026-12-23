@@ -1,4 +1,4 @@
-/* Dibuixa el resum anual en PDF amb les mateixes dades i la llegenda de la vista Any. */
+/* Dibuixa els calendaris i les llegendes d’Any i Mes en PDF. */
 (() => {
   const MARGIN=34, GAP=16, COLUMN_GAP=16, ROW_HEIGHT=22;
   const INK='#1c1c1e', MUTED='#53535b', RULE='#c7c7cc';
@@ -18,105 +18,136 @@
     };
   }
 
-  function drawCalendar(draw,year,root){
-    const {width,text,rect,line}=draw;
-    const monthWidth=(width-2*MARGIN-2*GAP)/3,dayWidth=monthWidth/7;
-    text(String(year),MARGIN,34,32,{bold:true});line(MARGIN,73,width-MARGIN,73,RULE,.65);
+  async function drawDay(draw,cell,x,top,dayWidth,rowHeight,monthly=false){
+    const {text,rect,line}=draw;
+    const number=cell.querySelector('.year-day-number,.day-number');
+    if(!number)return;
     const sideColor=node=>{
       const color=node.style.getPropertyValue('--pto-color').trim();
       return color==='var(--holy-week-color)'?'#c29712':color;
     };
-
-    function drawDay(cell,x,top){
-      const number=cell.querySelector('.year-day-number');
-      if(!number)return;
-      const outlines=select(cell,'.personal-outline');
-      if(outlines.length)rect(x,top,dayWidth,ROW_HEIGHT,sideColor(outlines[0]),.18);
-      for(const outline of outlines){
-        const inset=.4+Number(outline.dataset.outlineLayer??0)*.75;
-        const left=x+inset,right=x+dayWidth-inset,y=top+inset,bottom=top+ROW_HEIGHT-inset;
-        const color=sideColor(outline);
-        if(outline.classList.contains('pto-top'))line(left,y,right,y,color,.7);
-        if(outline.classList.contains('pto-right'))line(right,y,right,bottom,color,.7);
-        if(outline.classList.contains('pto-bottom'))line(left,bottom,right,bottom,color,.7);
-        if(outline.classList.contains('pto-left'))line(left,y,left,bottom,color,.7);
-      }
-      text(number.textContent,x+dayWidth/2,top+2.6,9,{bold:true,center:true,color:number.classList.contains('is-day-off')?MUTED:INK});
-      const miniatures=select(cell,'.month-mini-column'),marks=select(cell,'.featured-event-mark');
-      const gutter=marks.length?4:1.6;
-      const miniWidth=(dayWidth-gutter-2-(miniatures.length-1)*.8)/Math.max(1,miniatures.length);
-      miniatures.forEach((column,index)=>{
-        const columnX=x+gutter+index*(miniWidth+.8),columnTop=top+13.2,columnHeight=6.6;
-        rect(columnX,columnTop,miniWidth,columnHeight,'#e5e5ea');
-        const schoolInset=percent(column,'--schedule-inset');
-        const bars=Array.from(column.children);
-        bars.sort((a,b)=>Number(a.classList.contains('month-mini-school'))-Number(b.classList.contains('month-mini-school')));
-        for(const bar of bars){
-          const inset=bar.classList.contains('month-mini-school')?schoolInset:
-            bar.classList.contains('month-mini-extra')&&!bar.classList.contains('with-guardian')&&!bar.classList.contains('with-activity') ? .23 : 0;
-          rect(columnX+miniWidth*inset,columnTop+columnHeight*percent(bar,'top'),miniWidth*(1-inset),
-            columnHeight*percent(bar,'height'),bar.style.backgroundColor);
-        }
-      });
-      const lanes=Number(cell.querySelector('.featured-event-marks')?.style.getPropertyValue('--featured-lanes'))||1;
-      for(const mark of marks){
-        const track=ROW_HEIGHT-13.2,h=Math.max(2.2,track*percent(mark,'--featured-size'));
-        const lane=Number(mark.style.getPropertyValue('--featured-lane'))||0;
-        rect(x+1.1+lane*2.7/lanes,top+13.2+Math.min(track-h,track*percent(mark,'--featured-top')),2.7/lanes,h,
-          mark.style.getPropertyValue('--featured-color').trim());
-      }
+    const outlines=select(cell,'.personal-outline');
+    if(outlines.length)rect(x,top,dayWidth,rowHeight,sideColor(outlines[0]),.18);
+    for(const outline of outlines){
+      const inset=.4+Number(outline.dataset.outlineLayer??0)*.75;
+      const left=x+inset,right=x+dayWidth-inset,y=top+inset,bottom=top+rowHeight-inset;
+      const color=sideColor(outline);
+      if(outline.classList.contains('pto-top'))line(left,y,right,y,color,.7);
+      if(outline.classList.contains('pto-right'))line(right,y,right,bottom,color,.7);
+      if(outline.classList.contains('pto-bottom'))line(left,bottom,right,bottom,color,.7);
+      if(outline.classList.contains('pto-left'))line(left,y,left,bottom,color,.7);
     }
 
-    select(root,'.year-month').forEach((month,index)=>{
+    text(number.textContent,x+dayWidth/2,top+(monthly?4:2.6),monthly?13:9,
+      {bold:true,center:true,color:number.classList.contains('is-day-off')?MUTED:INK});
+    if(monthly&&cell.querySelector('.mini-birthday'))text('Aniv.',x+4,top+6,7.5,{color:MUTED});
+    if(monthly&&cell.querySelector('.change-dot'))rect(x+dayWidth-7,top+9,3,3,MUTED);
+
+    const miniatures=select(cell,'.month-mini-column'),marks=select(cell,'.featured-event-mark');
+    const symbols=monthly?select(cell,'.month-mini-child'):[];
+    const gutter=marks.length?(monthly?8:4):1.6;
+    const gap=monthly?1.5:.8,trackTop=monthly?29:13.2,trackHeight=rowHeight-trackTop-(monthly?4:2.2);
+    const miniWidth=Math.max(0,(dayWidth-gutter-2-(miniatures.length-1)*gap)/Math.max(1,miniatures.length));
+    for(const [index,column] of miniatures.entries()){
+      const columnX=x+gutter+index*(miniWidth+gap),columnTop=top+trackTop;
+      rect(columnX,columnTop,miniWidth,trackHeight,'#e5e5ea');
+      const schoolInset=percent(column,'--schedule-inset');
+      const bars=Array.from(column.children);
+      bars.sort((a,b)=>Number(a.classList.contains('month-mini-school'))-Number(b.classList.contains('month-mini-school')));
+      for(const bar of bars){
+        const inset=bar.classList.contains('month-mini-school')?schoolInset:
+          bar.classList.contains('month-mini-extra')&&!bar.classList.contains('with-guardian')&&!bar.classList.contains('with-activity') ? .23 : 0;
+        rect(columnX+miniWidth*inset,columnTop+trackHeight*percent(bar,'top'),miniWidth*(1-inset),
+          trackHeight*percent(bar,'height'),bar.style.backgroundColor);
+      }
+      const symbol=symbols[index]?.textContent?.trim();
+      if(symbol&&miniWidth>=7){
+        const fitted=draw.wrap(symbol,miniWidth,7.3)[0];
+        await draw.legendText(fitted,columnX+miniWidth/2,top+19,7.3,MUTED,true);
+      }
+    }
+    const lanes=Number(cell.querySelector('.featured-event-marks')?.style.getPropertyValue('--featured-lanes'))||1;
+    const railTop=monthly?20:13.2,railHeight=rowHeight-railTop,railWidth=monthly?5.4:2.7;
+    for(const mark of marks){
+      const h=Math.max(2.2,railHeight*percent(mark,'--featured-size'));
+      const lane=Number(mark.style.getPropertyValue('--featured-lane'))||0;
+      rect(x+1.1+lane*railWidth/lanes,top+railTop+Math.min(railHeight-h,railHeight*percent(mark,'--featured-top')),railWidth/lanes,h,
+        mark.style.getPropertyValue('--featured-color').trim());
+    }
+  }
+
+  async function drawCalendar(draw,year,root){
+    const {width,text,line}=draw;
+    const monthWidth=(width-2*MARGIN-2*GAP)/3,dayWidth=monthWidth/7;
+    text(String(year),MARGIN,34,32,{bold:true});line(MARGIN,73,width-MARGIN,73,RULE,.65);
+    for(const [index,month] of select(root,'.year-month').entries()){
       const x=MARGIN+(index%3)*(monthWidth+GAP),top=87+Math.floor(index/3)*173;
       const name=month.querySelector('.year-month-title').textContent;
       text(name[0].toUpperCase()+name.slice(1),x,top,13,{bold:true});
       select(month,'.year-print-weekdays > span').forEach((day,i)=>text(day.textContent,x+dayWidth*(i+.5),top+20,7.8,{color:MUTED,center:true}));
       line(x,top+32,x+monthWidth,top+32,RULE,.5);
-      Array.from(month.querySelector('.year-days').children).forEach((cell,i)=>drawDay(cell,x+(i%7)*dayWidth,top+35+Math.floor(i/7)*ROW_HEIGHT));
-    });
+      const cells=Array.from(month.querySelector('.year-days').children);
+      for(const [i,cell] of cells.entries())await drawDay(draw,cell,x+(i%7)*dayWidth,top+35+Math.floor(i/7)*ROW_HEIGHT,dayWidth,ROW_HEIGHT);
+    }
   }
 
-  async function drawLegend(doc,root,year,makePage){
-    let draw=makePage(doc.addPage()),top;
-    function header(){
-      draw.text('Llegenda · '+year,MARGIN,36,23,{bold:true});
+  async function drawMonth(draw,title,root){
+    const {width,text,line}=draw;
+    const dayWidth=(width-2*MARGIN)/7,top=102,rowHeight=54;
+    const cells=Array.from(root.querySelector('.month-grid').children),rows=Math.ceil(cells.length/7),bottom=top+rows*rowHeight;
+    text(title,MARGIN,34,29,{bold:true});line(MARGIN,73,width-MARGIN,73,RULE,.65);
+    ['dl.','dt.','dc.','dj.','dv.','ds.','dg.'].forEach((day,i)=>text(day,MARGIN+dayWidth*(i+.5),84,9,{color:MUTED,center:true}));
+    for(const [i,cell] of cells.entries())await drawDay(draw,cell,MARGIN+(i%7)*dayWidth,top+Math.floor(i/7)*rowHeight,dayWidth,rowHeight,true);
+    for(let i=0;i<=rows;i++)line(MARGIN,top+i*rowHeight,width-MARGIN,top+i*rowHeight,RULE,.45);
+    for(let i=0;i<=7;i++)line(MARGIN+i*dayWidth,top,MARGIN+i*dayWidth,bottom,RULE,.45);
+    return bottom+14;
+  }
+
+  async function drawLegend(doc,root,heading,makePage,draw=null,top=0){
+    const compact=Boolean(draw);
+    function newPage(){
+      draw=makePage(doc.addPage());
+      draw.text('Llegenda · '+heading,MARGIN,36,23,{bold:true});
       draw.line(MARGIN,69,draw.width-MARGIN,69,RULE,.65);
       top=86;
     }
-    header();
+    if(compact){draw.text('Llegenda',MARGIN,top,14,{bold:true});top+=18;}
+    else newPage();
+    const columns=compact?3:2,colWidth=(draw.width-MARGIN*2-(columns-1)*COLUMN_GAP)/columns;
+    const size=compact?9.5:10.5,detailsSize=compact?8.2:9,lineHeight=compact?12:14,detailsHeight=compact?10:12;
+    const headingHeight=compact?22:32;
     for(const group of select(root,'.year-legend-group')){
       const title=group.querySelector('h3').textContent;
       const entries=select(group,'.legend-entry');
-      const colWidth=(draw.width-MARGIN*2-COLUMN_GAP)/2;
-      for(let i=0;i<entries.length;i+=2){
-        const row=entries.slice(i,i+2).map(entry=>{
+      for(let i=0;i<entries.length;i+=columns){
+        const row=entries.slice(i,i+columns).map(entry=>{
           const swatch=entry.firstElementChild,outline=swatch.classList.contains('personal-legend');
           const color=swatch.classList.contains('holy-week')?'#c29712':swatch.classList.contains('legend-empty')?'#e5e5ea':
             (outline?swatch.style.borderColor:swatch.style.backgroundColor);
           const name=entry.querySelector('.year-event-name')?.textContent??entry.textContent;
           const details=entry.querySelector('.year-event-details')?.textContent;
-          return {lines:draw.wrap(name.trim(),colWidth-14,10.5),details:details?draw.wrap(details,colWidth-14,9):[],color,outline};
+          return {lines:draw.wrap(name.trim(),colWidth-14,size),details:details?draw.wrap(details,colWidth-14,detailsSize):[],color,outline};
         });
-        const height=Math.max(...row.map(item=>item.lines.length*14+item.details.length*12))+9;
+        const height=Math.max(...row.map(item=>item.lines.length*lineHeight+item.details.length*detailsHeight))+(compact?5:9);
         let showHeading=i===0;
-        if(top+height+(showHeading?32:0)>draw.height-MARGIN){
-          draw=makePage(doc.addPage());header();showHeading=true;
+        if(top+height+(showHeading?headingHeight:0)>draw.height-MARGIN){newPage();showHeading=true;}
+        if(showHeading){
+          draw.text(title,MARGIN,top+(compact?5:10),compact?11:13,{bold:true});
+          top+=headingHeight;
         }
-        if(showHeading){top+=10;draw.text(title,MARGIN,top,13,{bold:true});top+=22;}
         for(const [col,item] of row.entries()){
           const x=MARGIN+col*(colWidth+COLUMN_GAP);
           if(item.outline)draw.outline(x,top+1.8,7.4,7.4,item.color);
           else draw.rect(x,top+1.8,item.details.length?4:7.4,item.details.length?10:7.4,item.color);
-          for(const [n,value] of item.lines.entries())await draw.legendText(value,x+13,top+n*14,10.5);
-          for(const [n,value] of item.details.entries())await draw.legendText(value,x+13,top+item.lines.length*14+n*12,9,MUTED);
+          for(const [n,value] of item.lines.entries())await draw.legendText(value,x+13,top+n*lineHeight,size);
+          for(const [n,value] of item.details.entries())await draw.legendText(value,x+13,top+item.lines.length*lineHeight+n*detailsHeight,detailsSize,MUTED);
         }
         top+=height;
       }
     }
   }
 
-  async function create(year,root){
+  async function create(year,root,monthly=false){
     await import('./vendor/pdf-lib-1.17.1.min.js');
     const {PDFDocument,PageSizes,StandardFonts,rgb}=window.PDFLib;
     const doc=await PDFDocument.create();
@@ -124,7 +155,7 @@
     const font=await doc.embedFont(StandardFonts.Helvetica),boldFont=await doc.embedFont(StandardFonts.HelveticaBold);
     const characters=new Set(font.getCharacterSet());
     const canEncode=text=>Array.from(text).every(char=>characters.has(char.codePointAt(0)));
-    const canvas=document.createElement('canvas'),context=canvas.getContext('2d');
+    const canvas=document.createElement('canvas'),context=canvas.getContext('2d'),bitmaps=new Map();
     const pdfColor=colorReader(rgb);
     const measure=(text,size)=>{
       if(canEncode(text))return font.widthOfTextAtSize(text,size);
@@ -152,13 +183,17 @@
         const chosen=bold?boldFont:font;
         page.drawText(value,{x:center?x-chosen.widthOfTextAtSize(value,size)/2:x,y:height-top-size,size,font:chosen,color:pdfColor(color)});
       }
-      async function legendText(value,x,top,size,color=INK){
-        if(canEncode(value)){text(value,x,top,size,{color});return;}
-        const w=Math.ceil(measure(value,size))+3,h=Math.ceil(size*1.5);
-        canvas.width=w*3;canvas.height=h*3;context.scale(3,3);
-        context.font=size+'px sans-serif';context.textBaseline='top';context.fillStyle=color;context.fillText(value,0,1.3);
-        const bitmap=await doc.embedPng(canvas.toDataURL('image/png'));
-        page.drawImage(bitmap,{x,y:height-top-h,width:w,height:h});
+      async function legendText(value,x,top,size,color=INK,center=false){
+        if(canEncode(value)){text(value,x,top,size,{color,center});return;}
+        const key=JSON.stringify([value,size,color]);
+        let cached=bitmaps.get(key);
+        if(!cached){
+          const w=Math.ceil(measure(value,size))+3,h=Math.ceil(size*1.5);
+          canvas.width=w*3;canvas.height=h*3;context.scale(3,3);
+          context.font=size+'px sans-serif';context.textBaseline='top';context.fillStyle=color;context.fillText(value,0,1.3);
+          cached={bitmap:await doc.embedPng(canvas.toDataURL('image/png')),w,h};bitmaps.set(key,cached);
+        }
+        page.drawImage(cached.bitmap,{x:center?x-cached.w/2:x,y:height-top-cached.h,width:cached.w,height:cached.h});
       }
       function rect(x,top,w,h,color,opacity=1){
         if(w>0&&h>0)page.drawRectangle({x,y:height-top-h,width:w,height:h,color:pdfColor(color),opacity});
@@ -171,8 +206,16 @@
       }
       return {width,height,text,legendText,wrap,rect,outline,line};
     };
-    drawCalendar(makePage(doc.addPage()),year,root);
-    await drawLegend(doc,root,year,makePage);
+    if(monthly){
+      for(const month of select(root,'.month-pdf-page')){
+        const draw=makePage(doc.addPage()),title=month.dataset.monthTitle;
+        const top=await drawMonth(draw,title,month);
+        await drawLegend(doc,month,title,makePage,draw,top);
+      }
+    }else{
+      await drawCalendar(makePage(doc.addPage()),year,root);
+      await drawLegend(doc,root,year,makePage);
+    }
     return new Blob([await doc.save()],{type:'application/pdf'});
   }
   window.yearPdf={create};
