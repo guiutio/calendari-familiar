@@ -19,11 +19,11 @@ test('migra els filtres existents a tres còpies independents, sense tocar ident
 });
 test('cada vista conserva tots els filtres, inclosa la selecció buida i els calendaris personals',()=>{
  const s=setup();s.api.sync(s.state,'month');
- Object.assign(s.state.preferences,{visibleChildren:['a'],visibleGuardians:[],visibleSchools:[],visibleTimeOffPeople:[],visibleBands:[],showHolyWeek:true,showExtracurriculars:false,showWorkSchedules:false,showPersonalHolidays:false,showPersonalVacations:false,showPersonalOthers:true});
- s.api.sync(s.state,'year');assert.deepEqual(plain(s.state.preferences.visibleChildren),['a','b']);assert.equal(s.state.preferences.showHolyWeek,false);
+ Object.assign(s.state.preferences,{visibleChildren:['a'],visibleGuardians:[],visibleSchools:[],visibleTimeOffPeople:[],visibleBands:[],showHolyWeek:true,showExtracurriculars:false,showFeaturedEvents:false,showWorkSchedules:false,showPersonalHolidays:false,showPersonalVacations:false,showPersonalOthers:true});
+ s.api.sync(s.state,'year');assert.deepEqual(plain(s.state.preferences.visibleChildren),['a','b']);assert.equal(s.state.preferences.showHolyWeek,false);assert.equal(s.state.preferences.showFeaturedEvents,true);
  s.state.preferences.visibleChildren=['b'];s.api.sync(s.state,'week');assert.deepEqual(plain(s.state.preferences.visibleChildren),['a','b']);
  s.state.preferences.visibleSchools=[];s.api.sync(s.state,'month');
- assert.deepEqual(plain(s.state.preferences.filterViews.month),{visibleChildren:['a'],visibleGuardians:[],visibleSchools:[],visibleBands:[],visibleTimeOffPeople:[],showExtracurriculars:false,showHolyWeek:true,showWorkSchedules:false,showPersonalHolidays:false,showPersonalVacations:false,showPersonalOthers:true});
+ assert.deepEqual(plain(s.state.preferences.filterViews.month),{visibleChildren:['a'],visibleGuardians:[],visibleSchools:[],visibleBands:[],visibleTimeOffPeople:[],showExtracurriculars:false,showFeaturedEvents:false,showHolyWeek:true,showWorkSchedules:false,showPersonalHolidays:false,showPersonalVacations:false,showPersonalOthers:true});
  assert.deepEqual(plain(s.state.preferences.visibleChildren),['a']);s.api.sync(s.state,'year');assert.deepEqual(plain(s.state.preferences.visibleChildren),['b']);s.api.sync(s.state,'week');assert.deepEqual(plain(s.state.preferences.visibleSchools),[]);
 });
 test('desar i reobrir conserva els tres perfils amb IndexedDB i localStorage',async()=>{
@@ -65,7 +65,7 @@ test('importar o reiniciar estat no reutilitza el perfil de l’estat anterior',
  const replacement=setup().state;s.api.sync(replacement,'month');assert.deepEqual(plain(replacement.preferences.visibleChildren),['a','b']);assert.deepEqual(plain(s.state.preferences.visibleChildren),[]);
 });
 test('valida els perfils nous, elimina ids desconeguts i omple únicament els camps absents',()=>{
- const s=setup();const profiles=s.api.clean({month:{visibleChildren:['b','unknown','b'],visibleSchools:[],showHolyWeek:true}},s.state);assert.deepEqual(plain(profiles.month.visibleChildren),['b']);assert.deepEqual(plain(profiles.month.visibleSchools),[]);assert.equal(profiles.month.showHolyWeek,true);assert.deepEqual(plain(profiles.year.visibleChildren),['a','b']);
+ const s=setup();const profiles=s.api.clean({month:{visibleChildren:['b','unknown','b'],visibleSchools:[],showHolyWeek:true}},s.state);assert.deepEqual(plain(profiles.month.visibleChildren),['b']);assert.deepEqual(plain(profiles.month.visibleSchools),[]);assert.equal(profiles.month.showHolyWeek,true);assert.equal(profiles.month.showFeaturedEvents,true);assert.deepEqual(plain(profiles.year.visibleChildren),['a','b']);
  for(const invalid of [null,[],{month:null},{week:[]},{year:{visibleChildren:null}},{week:{showWorkSchedules:1}}])assert.throws(()=>s.api.clean(invalid,s.state),/filtres/);
 });
 test('l’app sincronitza els filtres abans de dibuixar i la PWA inclou el suport nou',()=>{
