@@ -16,6 +16,7 @@ for(const view of Object.keys(labels))test(`${view}: capçalera corresponent i c
   months:['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'],weekLong:['Dilluns','Dimarts','Dimecres','Dijous','Divendres','Dissabte','Diumenge'],weekdays:['Dl','Dt','Dc','Dj','Dv','Ds','Dg']});
  vm.runInContext(dateHelpers+app.slice(start,end),ctx);
  const title=ctx.calendarNavigation(),controls=ctx.calendarControls();
+ assert.equal(controls.includes('data-action="export-year-pdf"'),view==='year');
   if(view==='month')assert.match(controls,/class="calendar-controls-year" data-calendar-year="2026" data-current-period>2026<\/span><button/);
   else if(view==='week'){
     assert.match(controls,/class="calendar-controls-year calendar-controls-week-title"/);

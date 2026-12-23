@@ -1322,3 +1322,46 @@ button.year-day:focus-visible {z-index:8;}
 .featured-week-event small {font-size:calc(9px * var(--font-scale,1));}
 .featured-week-column > .featured-week-event {position:absolute;inset-inline-start:var(--featured-indent);inset-inline-end:1px;top:min(var(--featured-y),calc(100% - 18px));height:max(18px,var(--featured-height));align-content:start;z-index:var(--featured-layer);}
 .featured-week-column > .featured-week-event:focus-visible {z-index:10001;}
+
+.personal-paint-year-tools {display:flex;gap:6px;}
+.personal-paint-year-tools .year-pdf-button {min-width:60px;width:auto;min-height:34px;gap:5px;padding:0 8px;justify-content:center;}
+
+#year-print {display:none;}
+@media print {
+  @page {size:A4 portrait;margin:11mm 12mm;background:#fff;}
+  html:has(#year-print),body:has(#year-print) {height:auto;min-height:0;overflow:visible;margin:0;background:#fff;color-scheme:light!important;}
+  body:has(> #year-print) > :not(#year-print) {display:none;}
+  #year-print {
+    --font-scale:1;
+    --app-background:#fff;
+    --surface:#fff;
+    --text-primary:#1c1c1e;
+    --text-secondary:#424249;
+    --text-day-off:#55555d;
+    --control-background:#e5e5ea;
+    --separator:#c7c7cc;
+    --holy-week-color:#c29712;
+    --pto-fill-strength:18%;
+    display:block;
+    color:var(--text-primary);
+    print-color-adjust:exact;
+    -webkit-print-color-adjust:exact;
+  }
+  #year-print .year-section-title {margin:0 0 5mm;padding:0 0 3mm;border-bottom:1px solid var(--separator);font-size:30pt;line-height:1.05;}
+  #year-print .year-overview {grid-template-columns:repeat(3,minmax(0,1fr));gap:4mm 6mm;}
+  #year-print .year-month {padding:0;break-inside:avoid;}
+  #year-print .year-month-title {font-size:14pt;line-height:1.1;margin:0 0 1.8mm;}
+  #year-print .year-print-weekdays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--separator);padding-bottom:1mm;margin-bottom:1mm;color:var(--text-secondary);font-size:8pt;text-align:center;}
+  #year-print .year-days {grid-template-rows:repeat(6,7.5mm);gap:0;}
+  #year-print .year-day {--year-day-number-height:3.6mm;--year-day-padding:.4mm;min-height:0;gap:.45mm;}
+  #year-print .year-day-number {font-size:9pt;}
+  #year-print .month-mini {height:2.3mm;}
+  #year-print .featured-event-marks {--featured-mark-width:3px;--featured-mark-min-height:3px;}
+  #year-print .year-print-legend {break-before:page;}
+  #year-print .year-print-legend h2 {border-bottom:1px solid var(--separator);margin:0 0 7mm;padding-bottom:3mm;font-size:23pt;}
+  #year-print .year-print-events h3 {margin:7mm 0 3mm;font-size:13pt;break-after:avoid;}
+  #year-print .legend {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm 6mm;}
+  #year-print .legend-entry {font-size:11pt;overflow-wrap:anywhere;break-inside:avoid;}
+  #year-print :is(.legend-color,.personal-legend) {flex-shrink:0;}
+  #year-print .year-print-events .legend-color {width:5px;height:12px;border-radius:1px;}
+}

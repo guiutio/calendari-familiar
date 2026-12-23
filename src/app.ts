@@ -117,7 +117,7 @@ type Tab = 'extracurricular' | 'calendar' | 'rotation' | 'schools' | 'people' | 
 type Sheet = {type:'calendarAdd';date:string}|{type:'featuredEvent';date:string;id?:string;origin?:'day'}|{type:'personalOwner';source:'calendar'|'settings'}|{type:'personalPaintDay';personKey:string;date:string}|{type:'personDayComment';personKey:string;year:number;kind:PersonalDayKind;date:string}|{type:'personYear';personKey:string;year:number;expandedKind?:PersonalDayKind}|{type:'personYearForm';personKey:string;year?:number}|{type:'personDays';personKey:string;year:number;kind:PersonalDayKind;month:string;dates:string[]}|{type:'sharedBlock';date:string;members:{childId:string;sourceId:string}[]}|{type:'dateBlock';date:string;childId:string;sourceId:string;origin?:'day'|'extracurricular'}|{type:'extracurricular';editor:ExtracurricularEditor}|{type:'rotationType'}|{type:'personDetails';personKey:string}|{type:'personWork';personKey:string;draft:WorkDraft}|{type:'personHolidays';personKey:string;month:string;dates:string[]}|{type:'personVacation';personKey:string;periodId?:string}|{ type:'filters' } | { type:'zoom' } | { type:'legend' } | { type:'dayEdit'; date:string } | { type:'day'; date:string } | {type:'daySlotForm';date:string;childId:string;slotId?:string} | {type:'bandEdit';date:string;childId:string;band:TimeBand;viewDate?:string} | {type:'extraCell';rotationId:string;childId:string;index:number} | {type:'extraWeek';rotationId:string;childId:string;week:number} | {type:'extraDate';rotationId:string;childId:string;date:string} | {type:'schoolForm';schoolId?:string} | {type:'yearForm';schoolId:string;yearId?:string} | {type:'groupForm';schoolId:string;yearId:string;groupId?:string} | {type:'schoolVacationForm';schoolId:string;yearId:string;vacationId?:string} | {type:'schoolDayForm';schoolId:string;yearId:string;kind:'holiday'|'reduced';month:string;dates:string[]} | {type:'reducedWindowForm';schoolId:string;yearId:string} | {type:'ordinaryWindowForm';schoolId:string;yearId:string} | {type:'scheduleForm';schoolId:string;yearId:string;groupId:string;childId?:string;sessionId?:string;mode?:ScheduleMode} | {type:'schoolActivity';date:string;childId:string;schoolId:string;sessionId:string} | null;
 
 const $app = document.getElementById('app')!;
-const APP_VERSION = '0.33.2';
+const APP_VERSION = '0.34.0';
 const TIMELINE_ZOOM_LEVELS:readonly number[]=[25,50,75,100,125,150];
 const FONT_SIZE_OPTIONS:readonly FontSize[]=['normal','large','xlarge'];
 const FONT_SIZE_LABELS:Record<FontSize,string>={normal:'Normal',large:'Gran',xlarge:'Molt gran'};
@@ -670,7 +670,7 @@ function isCurrentPeriod(){
 }
 function calendarControls(docked=false){
   const paintButton=!docked&&calendarView!=='week'?`<button type="button" class="filter-button personal-paint-toggle" data-action="personal-paint-toggle" aria-label="Edita els meus dies" aria-pressed="${personalPaintMode}" title="${personalPaintMode?'Surt del mode edició':'Edita els meus dies'}">${icon('pencil',18)}</button>`:'';
-  if(calendarView==='year'&&!docked)return `<div class="personal-paint-year-tools">${paintButton}</div>`;
+  if(calendarView==='year'&&!docked)return `<div class="personal-paint-year-tools"><button type="button" class="filter-button year-pdf-button" data-action="export-year-pdf" aria-label="Exporta l’any a PDF" title="Exporta l’any a PDF">${icon('download',16)} PDF</button>${paintButton}</div>`;
   const chosen=calendarView==='week'&&!docked?parseDate(selectedDate):null,now=new Date();
   const children=activeChildren();
   const showHolyWeek=state.preferences.showHolyWeek&&(calendarView==='year'||calendarView==='month');
@@ -919,8 +919,9 @@ function zoomControls(){
       <output id="timeline-zoom-value" for="timeline-zoom" aria-live="polite">${zoom}%</output>
     </div>`;
 }
-function yearOverview(year:number,children:Child[],today:string):string {
-  const outlineEntries=state.personTimeOff||state.preferences?.showHolyWeek?personalTimeOff.calendarEntries(state,year,localDate(new Date(year,0,1,12)),localDate(new Date(year,11,31,12)),{mine:true,editing:personalPaintMode}):[];
+function yearOverview(year:number,children:Child[],today:string,printing=false):string {
+  const editing=personalPaintMode&&!printing;
+  const outlineEntries=state.personTimeOff||state.preferences?.showHolyWeek?personalTimeOff.calendarEntries(state,year,localDate(new Date(year,0,1,12)),localDate(new Date(year,11,31,12)),{mine:true,editing}):[];
   const featured=state.featuredEvents?.length?featuredEvents.index(state.featuredEvents,localDate(new Date(year,0,1,12)),localDate(new Date(year,11,31,12))):null;
   return `<div class="year-overview" aria-label="Calendari anual ${year}">${months.map((name,month)=>{
     const firstDay=(new Date(year,month,1,12).getDay()+6)%7,count=new Date(year,month+1,0).getDate();
@@ -929,27 +930,27 @@ function yearOverview(year:number,children:Child[],today:string):string {
       const day=index-firstDay+1;if(day<1||day>count)return '<span class="year-empty-day"></span>';
       const date=localDate(new Date(year,month,day,12)),snapshot=monthData(date,children);
       const marks=outlineEntries.length?personalTimeOff.marks(outlineEntries,date,monthStart,monthEnd):{html:'',label:''};
-      const tag=personalPaintMode?'button':'span';
+      const tag=editing?'button':'span';
       const eventMarks=featured?.has(date)?featuredEvents.marks(featured.get(date)):null;
       const details=[marks.label,eventMarks?.label].filter(Boolean).join('. ');
-      const label=personalPaintMode||details?escapeHtml(fullDate(date)+(details?'. '+details:'')):'';
-      const editor=personalPaintMode?` type="button" data-action="personal-paint-day" data-date="${date}" aria-label="${label}"`:'';
+      const label=editing||details?escapeHtml(fullDate(date)+(details?'. '+details:'')):'';
+      const editor=editing?` type="button" data-action="personal-paint-day" data-date="${date}" aria-label="${label}"`:'';
       return `<${tag}${editor} class="year-day ${date===today?'today':''}" data-year-date="${date}" ${date===today?'aria-current="date"':''} ${details?`title="${label}"`:''}><span class="year-day-number${state.preferences?.mePerson&&workSchedule.isDayOff(state,date)?' is-day-off':''}">${day}</span>${monthDayUI.mini(children,snapshot.nights,snapshot.activities,snapshot.slots,snapshot.extra,'year')}${marks.html}${eventMarks?.html??''}</${tag}>`;
     }).join('');
-    const tag=personalPaintMode?'div':'button';
-    const navigation=personalPaintMode?'':` type="button" data-action="show-calendar-month" data-year="${year}" data-month="${month}" aria-label="Obre ${escapeHtml(name)} de ${year}"`;
-    return `<${tag} class="year-month${today>=monthStart&&today<=monthEnd?' current-month':''}" data-focus-date="${monthStart}"${navigation}><span class="year-month-title">${escapeHtml(name)}</span><span class="year-days"${personalPaintMode?'':' aria-hidden="true"'}>${cells}</span></${tag}>`;
+    const tag=printing?'section':editing?'div':'button';
+    const navigation=printing||editing?'':` type="button" data-action="show-calendar-month" data-year="${year}" data-month="${month}" aria-label="Obre ${escapeHtml(name)} de ${year}"`;
+    return `<${tag} class="year-month${today>=monthStart&&today<=monthEnd?' current-month':''}" data-focus-date="${monthStart}"${navigation}><span class="year-month-title">${escapeHtml(name)}</span>${printing?`<div class="year-print-weekdays">${['dl.','dt.','dc.','dj.','dv.','ds.','dg.'].map(day=>`<span>${day}</span>`).join('')}</div>`:''}<span class="year-days"${printing||editing?'':' aria-hidden="true"'}>${cells}</span></${tag}>`;
   }).join('')}</div>`;
 }
-function yearPanel(year:number,children:Child[],today:string):string {
+function yearPanel(year:number,children:Child[],today:string,printing=false):string {
   const current=year===Number(today.slice(0,4));
-  return `<section class="year-panel" data-year-index="${year}" aria-label="Any ${year}"><h2 class="year-section-title"${current?' data-current-period':''}>${year}</h2>${yearOverview(year,children,today)}</section>`;
+  return `<section class="year-panel" data-year-index="${year}" aria-label="Any ${year}"><h2 class="year-section-title"${current?' data-current-period':''}>${year}</h2>${yearOverview(year,children,today,printing)}</section>`;
 }
-function calendarLegend():string {
+function calendarLegend(printing=false):string {
   const showOutlines=calendarView==='year'||calendarView==='month';
-  const personalLegend=showOutlines&&state.personTimeOff?personalTimeOff.legendMarkup(state,{mine:true,editing:personalPaintMode}):'';
+  const personalLegend=showOutlines&&state.personTimeOff?personalTimeOff.legendMarkup(state,{mine:true,editing:personalPaintMode&&!printing}):'';
   const holyWeekLegend=showOutlines&&state.preferences.showHolyWeek?'<span class="legend-entry"><span class="personal-legend holy-week" aria-hidden="true"></span>Setmana Santa</span>':'';
-  return `<div class="legend">${state.extracurricularCourses?.length?extracurricular.legend(state):''}${state.schools.filter(s=>state.preferences.visibleSchools.includes(s.id)).map(s=>`<span class="legend-entry"><span class="legend-color" style="background:${s.color}"></span>${escapeHtml(s.name)}</span>`).join('')}${state.guardians.filter(g=>state.preferences.visibleGuardians.includes(g.id)).map(g=>`<span class="legend-entry"><span class="legend-color" style="background:${g.color}"></span>${escapeHtml(g.name)}</span>`).join('')}${personalLegend}${holyWeekLegend}<span class="legend-entry"><span class="legend-color legend-empty"></span>Sense assignar</span></div>`;
+  return `<div class="legend">${!printing&&state.extracurricularCourses?.length?extracurricular.legend(state):''}${state.schools.filter(s=>state.preferences.visibleSchools.includes(s.id)).map(s=>`<span class="legend-entry"><span class="legend-color" style="background:${s.color}"></span>${escapeHtml(s.name)}</span>`).join('')}${state.guardians.filter(g=>state.preferences.visibleGuardians.includes(g.id)).map(g=>`<span class="legend-entry"><span class="legend-color" style="background:${g.color}"></span>${escapeHtml(g.name)}</span>`).join('')}${personalLegend}${holyWeekLegend}<span class="legend-entry"><span class="legend-color legend-empty"></span>Sense assignar</span></div>`;
 }
 function calendarPage(){
   const today=localDate(new Date()),children=activeChildren();
@@ -1609,6 +1610,40 @@ function removeChild(id:string){
    if(sheet?.type==='personDetails'&&sheet.personKey==='child:'+id)sheet=null;
    state.preferences.visibleChildren=state.preferences.visibleChildren.filter(x=>x!==id);extraRotationDrafts={};extraRotationOpen=null;update();
 }
+let cleanupYearPrint:(()=>void)|null=null;
+function exportYearPdf(){
+  let year=viewYear,visibleHeight=0;
+  const main=$app.querySelector('.main-area')?.getBoundingClientRect();
+  const top=Math.max(0,main?.top??0),bottom=Math.min(window.innerHeight,main?.bottom??window.innerHeight);
+  for(const panel of Array.from($app.querySelectorAll<HTMLElement>('.year-panel'))){
+    const box=panel.getBoundingClientRect(),height=Math.min(bottom,box.bottom)-Math.max(top,box.top);
+    if(height>visibleHeight){year=Number(panel.dataset.yearIndex);visibleHeight=height;}
+  }
+  if(!Number.isInteger(year)||year<100||year>9999)return;
+  cleanupYearPrint?.();
+  const first=localDate(new Date(year,0,1,12)),last=localDate(new Date(year,11,31,12));
+  const events=(state.featuredEvents??[]).filter(event=>event.startDate<=last&&event.endDate>=first&&
+    (event.allDay||event.startDate>=first||event.endDate!==first||event.endTime!=='00:00'));
+  events.sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.name.localeCompare(b.name));
+  const eventEntries=new Map(events.map(event=>[JSON.stringify([event.color,event.name]),event]));
+  const eventLegend=eventEntries.size?`<section class="year-print-events"><h3>Esdeveniments destacats</h3><div class="legend">${Array.from(eventEntries.values(),event=>`<span class="legend-entry"><span class="legend-color" style="background:${event.color}" aria-hidden="true"></span>${escapeHtml(event.name)}</span>`).join('')}</div></section>`:'';
+  const page=document.createElement('div');
+  page.id='year-print';
+  page.innerHTML=yearPanel(year,activeChildren(),localDate(new Date()),true)+
+    `<section class="year-print-legend"><h2>Llegenda · ${year}</h2>${calendarLegend(true)}${eventLegend}</section>`;
+  const previousTitle=document.title;
+  document.title=`Calendari Familiar - ${year}`;
+  document.body.appendChild(page);
+  const cleanup=()=>{
+    window.removeEventListener('afterprint',cleanup);
+    page.remove();document.title=previousTitle;cleanupYearPrint=null;
+  };
+  cleanupYearPrint=cleanup;
+  window.addEventListener('afterprint',cleanup);
+  try{window.print();}catch{
+    cleanup();notify('No s’ha pogut obrir l’exportació a PDF');
+  }
+}
 async function exportData(){
   await writeQueue;
   const text=JSON.stringify(state,null,2);
@@ -2050,6 +2085,7 @@ function clickAction(button:HTMLElement){
     }
     case 'delete-child':removeChild(button.dataset.child!);break;
     case 'delete-guardian':removeGuardian(button.dataset.guardian!);break;
+    case 'export-year-pdf':if(tab==='calendar'&&calendarView==='year')exportYearPdf();break;
     case 'export':void exportData();break;
     case 'import':document.getElementById('import-file')?.click();break;
     case 'clear-all':clearAllData();break;
