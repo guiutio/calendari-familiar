@@ -92,26 +92,26 @@
     for(const group of groups){
       const entries=select(root,group.selector);
       if(!entries.length)continue;
-      if(group.title){
-        top+=10;
-        if(top+43>draw.height-MARGIN){draw=makePage(doc.addPage());header();}
-        draw.text(group.title,MARGIN,top,13,{bold:true});top+=22;
-      }
       const colWidth=(draw.width-MARGIN*2-COLUMN_GAP)/2;
       for(let i=0;i<entries.length;i+=2){
         const row=entries.slice(i,i+2).map(entry=>{
           const swatch=entry.firstElementChild,outline=swatch.classList.contains('personal-legend');
           const color=swatch.classList.contains('holy-week')?'#c29712':swatch.classList.contains('legend-empty')?'#e5e5ea':
             (outline?swatch.style.borderColor:swatch.style.backgroundColor);
-          return {lines:draw.wrap(entry.textContent.trim(),colWidth-14,10.5),color,outline};
+          const name=entry.querySelector('.year-event-name')?.textContent??entry.textContent;
+          const details=entry.querySelector('.year-event-details')?.textContent;
+          return {lines:draw.wrap(name.trim(),colWidth-14,10.5),details:details?draw.wrap(details,colWidth-14,9):[],color,outline};
         });
-        const height=Math.max(...row.map(item=>item.lines.length))*14+9;
-        if(top+height>draw.height-MARGIN){draw=makePage(doc.addPage());header();}
+        const height=Math.max(...row.map(item=>item.lines.length*14+item.details.length*12))+9;
+        const showHeading=i===0&&Boolean(group.title);
+        if(top+height+(showHeading?32:0)>draw.height-MARGIN){draw=makePage(doc.addPage());header();}
+        if(showHeading){top+=10;draw.text(group.title,MARGIN,top,13,{bold:true});top+=22;}
         for(const [col,item] of row.entries()){
           const x=MARGIN+col*(colWidth+COLUMN_GAP);
           if(item.outline)draw.outline(x,top+1.8,7.4,7.4,item.color);
           else draw.rect(x,top+1.8,group.marks?4:7.4,group.marks?10:7.4,item.color);
           for(const [n,value] of item.lines.entries())await draw.legendText(value,x+13,top+n*14,10.5);
+          for(const [n,value] of item.details.entries())await draw.legendText(value,x+13,top+item.lines.length*14+n*12,9,MUTED);
         }
         top+=height;
       }
@@ -154,11 +154,11 @@
         const chosen=bold?boldFont:font;
         page.drawText(value,{x:center?x-chosen.widthOfTextAtSize(value,size)/2:x,y:height-top-size,size,font:chosen,color:pdfColor(color)});
       }
-      async function legendText(value,x,top,size){
-        if(canEncode(value)){text(value,x,top,size);return;}
+      async function legendText(value,x,top,size,color=INK){
+        if(canEncode(value)){text(value,x,top,size,{color});return;}
         const w=Math.ceil(measure(value,size))+3,h=Math.ceil(size*1.5);
         canvas.width=w*3;canvas.height=h*3;context.scale(3,3);
-        context.font=size+'px sans-serif';context.textBaseline='top';context.fillStyle=INK;context.fillText(value,0,1.3);
+        context.font=size+'px sans-serif';context.textBaseline='top';context.fillStyle=color;context.fillText(value,0,1.3);
         const bitmap=await doc.embedPng(canvas.toDataURL('image/png'));
         page.drawImage(bitmap,{x,y:height-top-h,width:w,height:h});
       }

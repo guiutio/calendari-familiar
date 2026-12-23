@@ -118,7 +118,7 @@ type YearPdfSheet={type:'yearPdf';year:number;result?:{file:File;url:string};err
 type Sheet = YearPdfSheet|{type:'calendarAdd';date:string}|{type:'featuredEvent';date:string;id?:string;origin?:'day'}|{type:'personalOwner';source:'calendar'|'settings'}|{type:'personalPaintDay';personKey:string;date:string}|{type:'personDayComment';personKey:string;year:number;kind:PersonalDayKind;date:string}|{type:'personYear';personKey:string;year:number;expandedKind?:PersonalDayKind}|{type:'personYearForm';personKey:string;year?:number}|{type:'personDays';personKey:string;year:number;kind:PersonalDayKind;month:string;dates:string[]}|{type:'sharedBlock';date:string;members:{childId:string;sourceId:string}[]}|{type:'dateBlock';date:string;childId:string;sourceId:string;origin?:'day'|'extracurricular'}|{type:'extracurricular';editor:ExtracurricularEditor}|{type:'rotationType'}|{type:'personDetails';personKey:string}|{type:'personWork';personKey:string;draft:WorkDraft}|{type:'personHolidays';personKey:string;month:string;dates:string[]}|{type:'personVacation';personKey:string;periodId?:string}|{ type:'filters' } | { type:'zoom' } | { type:'legend' } | { type:'dayEdit'; date:string } | { type:'day'; date:string } | {type:'daySlotForm';date:string;childId:string;slotId?:string} | {type:'bandEdit';date:string;childId:string;band:TimeBand;viewDate?:string} | {type:'extraCell';rotationId:string;childId:string;index:number} | {type:'extraWeek';rotationId:string;childId:string;week:number} | {type:'extraDate';rotationId:string;childId:string;date:string} | {type:'schoolForm';schoolId?:string} | {type:'yearForm';schoolId:string;yearId?:string} | {type:'groupForm';schoolId:string;yearId:string;groupId?:string} | {type:'schoolVacationForm';schoolId:string;yearId:string;vacationId?:string} | {type:'schoolDayForm';schoolId:string;yearId:string;kind:'holiday'|'reduced';month:string;dates:string[]} | {type:'reducedWindowForm';schoolId:string;yearId:string} | {type:'ordinaryWindowForm';schoolId:string;yearId:string} | {type:'scheduleForm';schoolId:string;yearId:string;groupId:string;childId?:string;sessionId?:string;mode?:ScheduleMode} | {type:'schoolActivity';date:string;childId:string;schoolId:string;sessionId:string} | null;
 
 const $app = document.getElementById('app')!;
-const APP_VERSION = '0.35.0';
+const APP_VERSION = '0.35.1';
 const TIMELINE_ZOOM_LEVELS:readonly number[]=[25,50,75,100,125,150];
 const FONT_SIZE_OPTIONS:readonly FontSize[]=['normal','large','xlarge'];
 const FONT_SIZE_LABELS:Record<FontSize,string>={normal:'Normal',large:'Gran',xlarge:'Molt gran'};
@@ -1634,9 +1634,13 @@ async function exportYearPdf(){
   const first=localDate(new Date(year,0,1,12)),last=localDate(new Date(year,11,31,12));
   const events=state.preferences.showFeaturedEvents===false?[]:(state.featuredEvents??[]).filter(event=>event.startDate<=last&&event.endDate>=first&&
     (event.allDay||event.startDate>=first||event.endDate!==first||event.endTime!=='00:00'));
-  events.sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.name.localeCompare(b.name));
-  const eventEntries=new Map(events.map(event=>[JSON.stringify([event.color,event.name]),event]));
-  const eventLegend=eventEntries.size?`<section class="year-print-events"><h3>Esdeveniments destacats</h3><div class="legend">${Array.from(eventEntries.values(),event=>`<span class="legend-entry"><span class="legend-color" style="background:${event.color}" aria-hidden="true"></span>${escapeHtml(event.name)}</span>`).join('')}</div></section>`:'';
+  events.sort((a,b)=>a.startDate.localeCompare(b.startDate)||(a.startTime??'').localeCompare(b.startTime??'')||a.name.localeCompare(b.name));
+  const eventLegend=events.length?`<section class="year-print-events"><h3>Esdeveniments destacats</h3><div class="legend">${events.map(event=>{
+    const start=shortDate(event.startDate)+(event.allDay?'':' '+event.startTime);
+    const end=shortDate(event.endDate)+(event.allDay?'':' '+event.endTime);
+    const details=start+' - '+end+(event.allDay?' · Tot el dia':'');
+    return `<span class="legend-entry"><span class="legend-color" style="background:${event.color}" aria-hidden="true"></span><span class="year-event-name">${escapeHtml(event.name)}</span><span class="year-event-details">${escapeHtml(details)}</span></span>`;
+  }).join('')}</div></section>`:'';
   const source=document.createElement('template');
   source.innerHTML=yearPanel(year,activeChildren(),localDate(new Date()),true)+
     `<section class="year-print-legend"><h2>Llegenda · ${year}</h2>${calendarLegend(true)}${eventLegend}</section>`;

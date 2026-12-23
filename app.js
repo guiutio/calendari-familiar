@@ -69,7 +69,7 @@ function inReducedWindow(sessions, window) {
     return sessions.every(a => a.startTime >= window.startTime && a.endTime <= window.endTime);
 }
 const $app = document.getElementById('app');
-const APP_VERSION = '0.35.0';
+const APP_VERSION = '0.35.1';
 const TIMELINE_ZOOM_LEVELS = [25, 50, 75, 100, 125, 150];
 const FONT_SIZE_OPTIONS = ['normal', 'large', 'xlarge'];
 const FONT_SIZE_LABELS = { normal: 'Normal', large: 'Gran', xlarge: 'Molt gran' };
@@ -1921,9 +1921,13 @@ async function exportYearPdf() {
     const first = localDate(new Date(year, 0, 1, 12)), last = localDate(new Date(year, 11, 31, 12));
     const events = state.preferences.showFeaturedEvents === false ? [] : (state.featuredEvents ?? []).filter(event => event.startDate <= last && event.endDate >= first &&
         (event.allDay || event.startDate >= first || event.endDate !== first || event.endTime !== '00:00'));
-    events.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name));
-    const eventEntries = new Map(events.map(event => [JSON.stringify([event.color, event.name]), event]));
-    const eventLegend = eventEntries.size ? `<section class="year-print-events"><h3>Esdeveniments destacats</h3><div class="legend">${Array.from(eventEntries.values(), event => `<span class="legend-entry"><span class="legend-color" style="background:${event.color}" aria-hidden="true"></span>${escapeHtml(event.name)}</span>`).join('')}</div></section>` : '';
+    events.sort((a, b) => a.startDate.localeCompare(b.startDate) || (a.startTime ?? '').localeCompare(b.startTime ?? '') || a.name.localeCompare(b.name));
+    const eventLegend = events.length ? `<section class="year-print-events"><h3>Esdeveniments destacats</h3><div class="legend">${events.map(event => {
+        const start = shortDate(event.startDate) + (event.allDay ? '' : ' ' + event.startTime);
+        const end = shortDate(event.endDate) + (event.allDay ? '' : ' ' + event.endTime);
+        const details = start + ' - ' + end + (event.allDay ? ' · Tot el dia' : '');
+        return `<span class="legend-entry"><span class="legend-color" style="background:${event.color}" aria-hidden="true"></span><span class="year-event-name">${escapeHtml(event.name)}</span><span class="year-event-details">${escapeHtml(details)}</span></span>`;
+    }).join('')}</div></section>` : '';
     const source = document.createElement('template');
     source.innerHTML = yearPanel(year, activeChildren(), localDate(new Date()), true) +
         `<section class="year-print-legend"><h2>Llegenda · ${year}</h2>${calendarLegend(true)}${eventLegend}</section>`;
