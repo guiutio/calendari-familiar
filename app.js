@@ -69,7 +69,7 @@ function inReducedWindow(sessions, window) {
     return sessions.every(a => a.startTime >= window.startTime && a.endTime <= window.endTime);
 }
 const $app = document.getElementById('app');
-const APP_VERSION = '0.34.0';
+const APP_VERSION = '0.34.1';
 const TIMELINE_ZOOM_LEVELS = [25, 50, 75, 100, 125, 150];
 const FONT_SIZE_OPTIONS = ['normal', 'large', 'xlarge'];
 const FONT_SIZE_LABELS = { normal: 'Normal', large: 'Gran', xlarge: 'Molt gran' };
@@ -1410,7 +1410,14 @@ function generalSettingsPage() {
 function returnFromDetail(date) { return detailOrigin === 'day' ? { type: 'day', date: detailReturnDate || date } : null; }
 function sheetMarkup() {
     let contents = '';
-    if (sheet?.type === 'calendarAdd') {
+    if (sheet?.type === 'yearPdf') {
+        const { year, result, error } = sheet;
+        const canShare = result && navigator.canShare?.({ files: [result.file] });
+        contents = `<div class="sheet-heading"><h2 class="sheet-title">Calendari ${year} en PDF</h2><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close', 17)}</button></div>
+      ${result ? `<div class="action-row"><a class="primary-btn year-pdf-download" href="${escapeHtml(result.url)}" download="${escapeHtml(result.file.name)}" target="_blank" rel="noopener">${icon('download', 16)} Descarrega el PDF</a>${canShare ? `<button type="button" class="soft-btn" data-action="share-year-pdf">Comparteix el PDF</button>` : ''}</div>` :
+            `<p class="settings-note" role="status">${error ? 'No s’ha pogut preparar el PDF. Torna-ho a provar.' : 'Preparant el PDF…'}</p>`}`;
+    }
+    else if (sheet?.type === 'calendarAdd') {
         const date = sheet.date;
         contents = `<div class="sheet-heading"><div><h2 class="sheet-title">Afegeix al calendari</h2><p class="sheet-subtitle">${escapeHtml(fullDate(date))}</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close', 17)}</button></div>
       <button type="button" class="option" data-action="featured-event-new" data-date="${date}">Esdeveniment destacat</button>
@@ -1535,7 +1542,7 @@ function sheetMarkup() {
     else if (sheet && ['schoolForm', 'yearForm', 'groupForm', 'schoolDayForm', 'schoolVacationForm', 'reducedWindowForm', 'ordinaryWindowForm', 'scheduleForm'].includes(sheet.type)) {
         contents = schoolFormMarkup();
     }
-    return `<div class="overlay" data-action="close-backdrop"><section class="sheet ${sheet?.type === 'day' ? 'month-day-sheet' : sheet?.type.startsWith('person') ? 'personal-sheet' : ''}" ${sheet?.type === 'personalPaintDay' ? `data-paint-date="${sheet.date}"` : sheet?.type === 'personalOwner' ? 'data-paint-owner="true"' : ''} data-sheet-key="${escapeHtml(sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'personDays' ? JSON.stringify([sheet.type, sheet.personKey, sheet.year, sheet.kind]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet))}" role="dialog" aria-modal="true" aria-label="${sheet?.type === 'featuredEvent' ? 'Esdeveniment destacat' : sheet?.type === 'calendarAdd' ? 'Afegeix al calendari' : sheet?.type === 'filters' ? 'Filtres' : sheet?.type === 'zoom' ? 'Zoom' : sheet?.type === 'legend' ? 'Llegenda' : sheet?.type === 'dayEdit' || sheet?.type === 'personalPaintDay' ? 'Edita el dia' : sheet?.type === 'personalOwner' ? 'El meu perfil' : sheet?.type === 'personDetails' ? 'Dades de la persona' : sheet?.type.startsWith('person') ? 'Horari laboral' : 'Detall del calendari'}"><div class="sheet-handle"></div>${contents}</section></div>`;
+    return `<div class="overlay" data-action="close-backdrop"><section class="sheet ${sheet?.type === 'day' ? 'month-day-sheet' : sheet?.type.startsWith('person') ? 'personal-sheet' : ''}" ${sheet?.type === 'personalPaintDay' ? `data-paint-date="${sheet.date}"` : sheet?.type === 'personalOwner' ? 'data-paint-owner="true"' : ''} data-sheet-key="${escapeHtml(sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'personDays' ? JSON.stringify([sheet.type, sheet.personKey, sheet.year, sheet.kind]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet))}" ${sheet?.type === 'yearPdf' && sheet.result ? `data-year-pdf-url="${escapeHtml(sheet.result.url)}"` : ''} role="dialog" aria-modal="true" aria-label="${sheet?.type === 'yearPdf' ? 'Calendari en PDF' : sheet?.type === 'featuredEvent' ? 'Esdeveniment destacat' : sheet?.type === 'calendarAdd' ? 'Afegeix al calendari' : sheet?.type === 'filters' ? 'Filtres' : sheet?.type === 'zoom' ? 'Zoom' : sheet?.type === 'legend' ? 'Llegenda' : sheet?.type === 'dayEdit' || sheet?.type === 'personalPaintDay' ? 'Edita el dia' : sheet?.type === 'personalOwner' ? 'El meu perfil' : sheet?.type === 'personDetails' ? 'Dades de la persona' : sheet?.type.startsWith('person') ? 'Horari laboral' : 'Detall del calendari'}"><div class="sheet-handle"></div>${contents}</section></div>`;
 }
 function filterOption(id, name, selected, kind, color) {
     const symbol = kind === 'child' ? 'person' : kind === 'school' ? 'school' : 'home';
@@ -1755,6 +1762,10 @@ function render() {
     const minuteAtCenter = keepTimeline && previousMain && oldScale > 0
         ? Math.max(0, Math.min(1440, (previousMain.scrollTop + previousMain.clientHeight / 2 - oldTimelineOffset) / oldScale)) : NaN;
     const previousSheet = $app.querySelector('.sheet');
+    const previousPdfUrl = previousSheet?.dataset.yearPdfUrl;
+    if (previousPdfUrl && (sheet?.type !== 'yearPdf' || sheet.result?.url !== previousPdfUrl)) {
+        window.setTimeout(() => URL.revokeObjectURL(previousPdfUrl), 60_000);
+    }
     const previousPaintDate = previousSheet?.dataset.paintDate;
     const restorePaintToggle = document.activeElement?.dataset?.action === 'personal-paint-toggle' || Boolean(previousSheet?.dataset.paintOwner && tab === 'calendar');
     const sheetKey = sheet?.type === 'personWork' ? JSON.stringify([sheet.type, sheet.personKey, sheet.draft.id, sheet.draft.week]) : sheet?.type === 'personHolidays' ? JSON.stringify([sheet.type, sheet.personKey]) : sheet?.type === 'personDays' ? JSON.stringify([sheet.type, sheet.personKey, sheet.year, sheet.kind]) : sheet?.type === 'schoolDayForm' ? JSON.stringify([sheet.type, sheet.schoolId, sheet.yearId, sheet.kind]) : JSON.stringify(sheet);
@@ -1893,8 +1904,7 @@ function removeChild(id) {
     extraRotationOpen = null;
     update();
 }
-let cleanupYearPrint = null;
-function exportYearPdf() {
+async function exportYearPdf() {
     let year = viewYear, visibleHeight = 0;
     const main = $app.querySelector('.main-area')?.getBoundingClientRect();
     const top = Math.max(0, main?.top ?? 0), bottom = Math.min(window.innerHeight, main?.bottom ?? window.innerHeight);
@@ -1907,35 +1917,35 @@ function exportYearPdf() {
     }
     if (!Number.isInteger(year) || year < 100 || year > 9999)
         return;
-    cleanupYearPrint?.();
     const first = localDate(new Date(year, 0, 1, 12)), last = localDate(new Date(year, 11, 31, 12));
     const events = (state.featuredEvents ?? []).filter(event => event.startDate <= last && event.endDate >= first &&
         (event.allDay || event.startDate >= first || event.endDate !== first || event.endTime !== '00:00'));
     events.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name));
     const eventEntries = new Map(events.map(event => [JSON.stringify([event.color, event.name]), event]));
     const eventLegend = eventEntries.size ? `<section class="year-print-events"><h3>Esdeveniments destacats</h3><div class="legend">${Array.from(eventEntries.values(), event => `<span class="legend-entry"><span class="legend-color" style="background:${event.color}" aria-hidden="true"></span>${escapeHtml(event.name)}</span>`).join('')}</div></section>` : '';
-    const page = document.createElement('div');
-    page.id = 'year-print';
-    page.innerHTML = yearPanel(year, activeChildren(), localDate(new Date()), true) +
+    const source = document.createElement('template');
+    source.innerHTML = yearPanel(year, activeChildren(), localDate(new Date()), true) +
         `<section class="year-print-legend"><h2>Llegenda · ${year}</h2>${calendarLegend(true)}${eventLegend}</section>`;
-    const previousTitle = document.title;
-    document.title = `Calendari Familiar - ${year}`;
-    document.body.appendChild(page);
-    const cleanup = () => {
-        window.removeEventListener('afterprint', cleanup);
-        page.remove();
-        document.title = previousTitle;
-        cleanupYearPrint = null;
-    };
-    cleanupYearPrint = cleanup;
-    window.addEventListener('afterprint', cleanup);
+    const request = { type: 'yearPdf', year };
+    sheet = request;
+    render();
     try {
-        window.print();
+        const api = window.yearPdf;
+        if (!api)
+            throw Error('Exportació a PDF no disponible');
+        const blob = await api.create(year, source.content);
+        if (sheet !== request)
+            return;
+        const file = new File([blob], `calendari-familiar-${year}.pdf`, { type: 'application/pdf' });
+        sheet = { ...request, result: { file, url: URL.createObjectURL(file) } };
     }
-    catch {
-        cleanup();
-        notify('No s’ha pogut obrir l’exportació a PDF');
+    catch (error) {
+        if (sheet !== request)
+            return;
+        console.error('Error en generar el calendari anual en PDF', error);
+        sheet = { ...request, error: true };
     }
+    render();
 }
 async function exportData() {
     await writeQueue;
@@ -2978,7 +2988,13 @@ function clickAction(button) {
             break;
         case 'export-year-pdf':
             if (tab === 'calendar' && calendarView === 'year')
-                exportYearPdf();
+                void exportYearPdf();
+            break;
+        case 'share-year-pdf':
+            if (sheet?.type === 'yearPdf' && sheet.result && navigator.share) {
+                void navigator.share({ files: [sheet.result.file] }).catch(error => { if (error?.name !== 'AbortError')
+                    notify('No s’ha pogut compartir el PDF'); });
+            }
             break;
         case 'export':
             void exportData();

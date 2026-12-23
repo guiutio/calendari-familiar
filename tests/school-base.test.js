@@ -55,6 +55,6 @@ test('interfície ordinària d’escola i absència de personalització individu
  assert.match(ts,/data-action="ordinary-window-edit"/);
  assert.doesNotMatch(ts,/Personalitza l'horari/);
  assert.match(source,/case 'ordinary-window-edit'/);
- assert.match(html,/school-schedule-core\.js\?v=0\.34\.0/);
- assert.match(sw,/school-schedule-core\.js\?v=0\.34\.0/);
+ assert.match(html,/school-schedule-core\.js\?v=0\.34\.1/);
+ assert.match(sw,/school-schedule-core\.js\?v=0\.34\.1/);
 });

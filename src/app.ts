@@ -114,10 +114,11 @@ type FeaturedEventsUI = {
 };
 type AppState = { featuredEvents:FeaturedEvent[]; dateEdits?:Record<string,any>; extracurricularCourses:ExtracurricularCourse[]; version: number; personTimeOff:Record<string,PersonTimeOff>; children: Child[]; guardians: Guardian[]; overrides: Record<string,string>; bandOverrides:Record<string,string>; daySlots:Record<string,DaySlot[]>; preferences: Preferences; schools:School[];nightDateTimes:Record<string,string>;extraRotations:ExtraRotation[];extraExceptions:Record<string,ExtraException> };
 type Tab = 'extracurricular' | 'calendar' | 'rotation' | 'schools' | 'people' | 'settings' | 'general';
-type Sheet = {type:'calendarAdd';date:string}|{type:'featuredEvent';date:string;id?:string;origin?:'day'}|{type:'personalOwner';source:'calendar'|'settings'}|{type:'personalPaintDay';personKey:string;date:string}|{type:'personDayComment';personKey:string;year:number;kind:PersonalDayKind;date:string}|{type:'personYear';personKey:string;year:number;expandedKind?:PersonalDayKind}|{type:'personYearForm';personKey:string;year?:number}|{type:'personDays';personKey:string;year:number;kind:PersonalDayKind;month:string;dates:string[]}|{type:'sharedBlock';date:string;members:{childId:string;sourceId:string}[]}|{type:'dateBlock';date:string;childId:string;sourceId:string;origin?:'day'|'extracurricular'}|{type:'extracurricular';editor:ExtracurricularEditor}|{type:'rotationType'}|{type:'personDetails';personKey:string}|{type:'personWork';personKey:string;draft:WorkDraft}|{type:'personHolidays';personKey:string;month:string;dates:string[]}|{type:'personVacation';personKey:string;periodId?:string}|{ type:'filters' } | { type:'zoom' } | { type:'legend' } | { type:'dayEdit'; date:string } | { type:'day'; date:string } | {type:'daySlotForm';date:string;childId:string;slotId?:string} | {type:'bandEdit';date:string;childId:string;band:TimeBand;viewDate?:string} | {type:'extraCell';rotationId:string;childId:string;index:number} | {type:'extraWeek';rotationId:string;childId:string;week:number} | {type:'extraDate';rotationId:string;childId:string;date:string} | {type:'schoolForm';schoolId?:string} | {type:'yearForm';schoolId:string;yearId?:string} | {type:'groupForm';schoolId:string;yearId:string;groupId?:string} | {type:'schoolVacationForm';schoolId:string;yearId:string;vacationId?:string} | {type:'schoolDayForm';schoolId:string;yearId:string;kind:'holiday'|'reduced';month:string;dates:string[]} | {type:'reducedWindowForm';schoolId:string;yearId:string} | {type:'ordinaryWindowForm';schoolId:string;yearId:string} | {type:'scheduleForm';schoolId:string;yearId:string;groupId:string;childId?:string;sessionId?:string;mode?:ScheduleMode} | {type:'schoolActivity';date:string;childId:string;schoolId:string;sessionId:string} | null;
+type YearPdfSheet={type:'yearPdf';year:number;result?:{file:File;url:string};error?:true};
+type Sheet = YearPdfSheet|{type:'calendarAdd';date:string}|{type:'featuredEvent';date:string;id?:string;origin?:'day'}|{type:'personalOwner';source:'calendar'|'settings'}|{type:'personalPaintDay';personKey:string;date:string}|{type:'personDayComment';personKey:string;year:number;kind:PersonalDayKind;date:string}|{type:'personYear';personKey:string;year:number;expandedKind?:PersonalDayKind}|{type:'personYearForm';personKey:string;year?:number}|{type:'personDays';personKey:string;year:number;kind:PersonalDayKind;month:string;dates:string[]}|{type:'sharedBlock';date:string;members:{childId:string;sourceId:string}[]}|{type:'dateBlock';date:string;childId:string;sourceId:string;origin?:'day'|'extracurricular'}|{type:'extracurricular';editor:ExtracurricularEditor}|{type:'rotationType'}|{type:'personDetails';personKey:string}|{type:'personWork';personKey:string;draft:WorkDraft}|{type:'personHolidays';personKey:string;month:string;dates:string[]}|{type:'personVacation';personKey:string;periodId?:string}|{ type:'filters' } | { type:'zoom' } | { type:'legend' } | { type:'dayEdit'; date:string } | { type:'day'; date:string } | {type:'daySlotForm';date:string;childId:string;slotId?:string} | {type:'bandEdit';date:string;childId:string;band:TimeBand;viewDate?:string} | {type:'extraCell';rotationId:string;childId:string;index:number} | {type:'extraWeek';rotationId:string;childId:string;week:number} | {type:'extraDate';rotationId:string;childId:string;date:string} | {type:'schoolForm';schoolId?:string} | {type:'yearForm';schoolId:string;yearId?:string} | {type:'groupForm';schoolId:string;yearId:string;groupId?:string} | {type:'schoolVacationForm';schoolId:string;yearId:string;vacationId?:string} | {type:'schoolDayForm';schoolId:string;yearId:string;kind:'holiday'|'reduced';month:string;dates:string[]} | {type:'reducedWindowForm';schoolId:string;yearId:string} | {type:'ordinaryWindowForm';schoolId:string;yearId:string} | {type:'scheduleForm';schoolId:string;yearId:string;groupId:string;childId?:string;sessionId?:string;mode?:ScheduleMode} | {type:'schoolActivity';date:string;childId:string;schoolId:string;sessionId:string} | null;
 
 const $app = document.getElementById('app')!;
-const APP_VERSION = '0.34.0';
+const APP_VERSION = '0.34.1';
 const TIMELINE_ZOOM_LEVELS:readonly number[]=[25,50,75,100,125,150];
 const FONT_SIZE_OPTIONS:readonly FontSize[]=['normal','large','xlarge'];
 const FONT_SIZE_LABELS:Record<FontSize,string>={normal:'Normal',large:'Gran',xlarge:'Molt gran'};
@@ -1255,7 +1256,13 @@ function generalSettingsPage(){
 function returnFromDetail(date:string):Sheet{return detailOrigin==='day'?{type:'day',date:detailReturnDate||date}:null;}
 function sheetMarkup(){
   let contents='';
-  if(sheet?.type==='calendarAdd'){
+  if(sheet?.type==='yearPdf'){
+    const {year,result,error}=sheet;
+    const canShare=result&&navigator.canShare?.({files:[result.file]});
+    contents=`<div class="sheet-heading"><h2 class="sheet-title">Calendari ${year} en PDF</h2><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close',17)}</button></div>
+      ${result?`<div class="action-row"><a class="primary-btn year-pdf-download" href="${escapeHtml(result.url)}" download="${escapeHtml(result.file.name)}" target="_blank" rel="noopener">${icon('download',16)} Descarrega el PDF</a>${canShare?`<button type="button" class="soft-btn" data-action="share-year-pdf">Comparteix el PDF</button>`:''}</div>`:
+      `<p class="settings-note" role="status">${error?'No s’ha pogut preparar el PDF. Torna-ho a provar.':'Preparant el PDF…'}</p>`}`;
+  } else if(sheet?.type==='calendarAdd'){
     const date=sheet.date;
     contents=`<div class="sheet-heading"><div><h2 class="sheet-title">Afegeix al calendari</h2><p class="sheet-subtitle">${escapeHtml(fullDate(date))}</p></div><button type="button" class="sheet-close" data-action="close-sheet" aria-label="Tanca">${icon('close',17)}</button></div>
       <button type="button" class="option" data-action="featured-event-new" data-date="${date}">Esdeveniment destacat</button>
@@ -1349,7 +1356,7 @@ function sheetMarkup(){
   } else if(sheet && ['schoolForm','yearForm','groupForm','schoolDayForm','schoolVacationForm','reducedWindowForm','ordinaryWindowForm','scheduleForm'].includes(sheet.type)){
     contents=schoolFormMarkup();
   }
-  return `<div class="overlay" data-action="close-backdrop"><section class="sheet ${sheet?.type==='day'?'month-day-sheet':sheet?.type.startsWith('person')?'personal-sheet':''}" ${sheet?.type==='personalPaintDay'?`data-paint-date="${sheet.date}"`:sheet?.type==='personalOwner'?'data-paint-owner="true"':''} data-sheet-key="${escapeHtml(sheet?.type==='personWork'?JSON.stringify([sheet.type,sheet.personKey,sheet.draft.id,sheet.draft.week]):sheet?.type==='personHolidays'?JSON.stringify([sheet.type,sheet.personKey]):sheet?.type==='personDays'?JSON.stringify([sheet.type,sheet.personKey,sheet.year,sheet.kind]):sheet?.type==='schoolDayForm'?JSON.stringify([sheet.type,sheet.schoolId,sheet.yearId,sheet.kind]):JSON.stringify(sheet))}" role="dialog" aria-modal="true" aria-label="${sheet?.type==='featuredEvent'?'Esdeveniment destacat':sheet?.type==='calendarAdd'?'Afegeix al calendari':sheet?.type==='filters'?'Filtres':sheet?.type==='zoom'?'Zoom':sheet?.type==='legend'?'Llegenda':sheet?.type==='dayEdit'||sheet?.type==='personalPaintDay'?'Edita el dia':sheet?.type==='personalOwner'?'El meu perfil':sheet?.type==='personDetails'?'Dades de la persona':sheet?.type.startsWith('person')?'Horari laboral':'Detall del calendari'}"><div class="sheet-handle"></div>${contents}</section></div>`;
+  return `<div class="overlay" data-action="close-backdrop"><section class="sheet ${sheet?.type==='day'?'month-day-sheet':sheet?.type.startsWith('person')?'personal-sheet':''}" ${sheet?.type==='personalPaintDay'?`data-paint-date="${sheet.date}"`:sheet?.type==='personalOwner'?'data-paint-owner="true"':''} data-sheet-key="${escapeHtml(sheet?.type==='personWork'?JSON.stringify([sheet.type,sheet.personKey,sheet.draft.id,sheet.draft.week]):sheet?.type==='personHolidays'?JSON.stringify([sheet.type,sheet.personKey]):sheet?.type==='personDays'?JSON.stringify([sheet.type,sheet.personKey,sheet.year,sheet.kind]):sheet?.type==='schoolDayForm'?JSON.stringify([sheet.type,sheet.schoolId,sheet.yearId,sheet.kind]):JSON.stringify(sheet))}" ${sheet?.type==='yearPdf'&&sheet.result?`data-year-pdf-url="${escapeHtml(sheet.result.url)}"`:''} role="dialog" aria-modal="true" aria-label="${sheet?.type==='yearPdf'?'Calendari en PDF':sheet?.type==='featuredEvent'?'Esdeveniment destacat':sheet?.type==='calendarAdd'?'Afegeix al calendari':sheet?.type==='filters'?'Filtres':sheet?.type==='zoom'?'Zoom':sheet?.type==='legend'?'Llegenda':sheet?.type==='dayEdit'||sheet?.type==='personalPaintDay'?'Edita el dia':sheet?.type==='personalOwner'?'El meu perfil':sheet?.type==='personDetails'?'Dades de la persona':sheet?.type.startsWith('person')?'Horari laboral':'Detall del calendari'}"><div class="sheet-handle"></div>${contents}</section></div>`;
 }
 function filterOption(id:string,name:string,selected:boolean,kind:'child'|'guardian'|'school',color?:string){
   const symbol=kind==='child'?'person':kind==='school'?'school':'home';
@@ -1522,6 +1529,10 @@ function render(){
   const minuteAtCenter=keepTimeline&&previousMain&&oldScale>0
     ? Math.max(0,Math.min(1440,(previousMain.scrollTop+previousMain.clientHeight/2-oldTimelineOffset)/oldScale)):NaN;
   const previousSheet=$app.querySelector<HTMLElement>('.sheet');
+  const previousPdfUrl=previousSheet?.dataset.yearPdfUrl;
+  if(previousPdfUrl&&(sheet?.type!=='yearPdf'||sheet.result?.url!==previousPdfUrl)){
+    window.setTimeout(()=>URL.revokeObjectURL(previousPdfUrl),60_000);
+  }
   const previousPaintDate=previousSheet?.dataset.paintDate;
   const restorePaintToggle=(document.activeElement as HTMLElement|null)?.dataset?.action==='personal-paint-toggle'||Boolean(previousSheet?.dataset.paintOwner&&tab==='calendar');
   const sheetKey=sheet?.type==='personWork'?JSON.stringify([sheet.type,sheet.personKey,sheet.draft.id,sheet.draft.week]):sheet?.type==='personHolidays'?JSON.stringify([sheet.type,sheet.personKey]):sheet?.type==='personDays'?JSON.stringify([sheet.type,sheet.personKey,sheet.year,sheet.kind]):sheet?.type==='schoolDayForm'?JSON.stringify([sheet.type,sheet.schoolId,sheet.yearId,sheet.kind]):JSON.stringify(sheet);
@@ -1610,8 +1621,7 @@ function removeChild(id:string){
    if(sheet?.type==='personDetails'&&sheet.personKey==='child:'+id)sheet=null;
    state.preferences.visibleChildren=state.preferences.visibleChildren.filter(x=>x!==id);extraRotationDrafts={};extraRotationOpen=null;update();
 }
-let cleanupYearPrint:(()=>void)|null=null;
-function exportYearPdf(){
+async function exportYearPdf(){
   let year=viewYear,visibleHeight=0;
   const main=$app.querySelector('.main-area')?.getBoundingClientRect();
   const top=Math.max(0,main?.top??0),bottom=Math.min(window.innerHeight,main?.bottom??window.innerHeight);
@@ -1620,29 +1630,30 @@ function exportYearPdf(){
     if(height>visibleHeight){year=Number(panel.dataset.yearIndex);visibleHeight=height;}
   }
   if(!Number.isInteger(year)||year<100||year>9999)return;
-  cleanupYearPrint?.();
   const first=localDate(new Date(year,0,1,12)),last=localDate(new Date(year,11,31,12));
   const events=(state.featuredEvents??[]).filter(event=>event.startDate<=last&&event.endDate>=first&&
     (event.allDay||event.startDate>=first||event.endDate!==first||event.endTime!=='00:00'));
   events.sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.name.localeCompare(b.name));
   const eventEntries=new Map(events.map(event=>[JSON.stringify([event.color,event.name]),event]));
   const eventLegend=eventEntries.size?`<section class="year-print-events"><h3>Esdeveniments destacats</h3><div class="legend">${Array.from(eventEntries.values(),event=>`<span class="legend-entry"><span class="legend-color" style="background:${event.color}" aria-hidden="true"></span>${escapeHtml(event.name)}</span>`).join('')}</div></section>`:'';
-  const page=document.createElement('div');
-  page.id='year-print';
-  page.innerHTML=yearPanel(year,activeChildren(),localDate(new Date()),true)+
+  const source=document.createElement('template');
+  source.innerHTML=yearPanel(year,activeChildren(),localDate(new Date()),true)+
     `<section class="year-print-legend"><h2>Llegenda · ${year}</h2>${calendarLegend(true)}${eventLegend}</section>`;
-  const previousTitle=document.title;
-  document.title=`Calendari Familiar - ${year}`;
-  document.body.appendChild(page);
-  const cleanup=()=>{
-    window.removeEventListener('afterprint',cleanup);
-    page.remove();document.title=previousTitle;cleanupYearPrint=null;
-  };
-  cleanupYearPrint=cleanup;
-  window.addEventListener('afterprint',cleanup);
-  try{window.print();}catch{
-    cleanup();notify('No s’ha pogut obrir l’exportació a PDF');
+  const request:YearPdfSheet={type:'yearPdf',year};
+  sheet=request;render();
+  try{
+    const api=(window as Window & {yearPdf?:{create:(year:number,source:DocumentFragment)=>Promise<Blob>}}).yearPdf;
+    if(!api)throw Error('Exportació a PDF no disponible');
+    const blob=await api.create(year,source.content);
+    if(sheet!==request)return;
+    const file=new File([blob],`calendari-familiar-${year}.pdf`,{type:'application/pdf'});
+    sheet={...request,result:{file,url:URL.createObjectURL(file)}};
+  }catch(error){
+    if(sheet!==request)return;
+    console.error('Error en generar el calendari anual en PDF',error);
+    sheet={...request,error:true};
   }
+  render();
 }
 async function exportData(){
   await writeQueue;
@@ -2085,7 +2096,12 @@ function clickAction(button:HTMLElement){
     }
     case 'delete-child':removeChild(button.dataset.child!);break;
     case 'delete-guardian':removeGuardian(button.dataset.guardian!);break;
-    case 'export-year-pdf':if(tab==='calendar'&&calendarView==='year')exportYearPdf();break;
+    case 'export-year-pdf':if(tab==='calendar'&&calendarView==='year')void exportYearPdf();break;
+    case 'share-year-pdf':
+      if(sheet?.type==='yearPdf'&&sheet.result&&navigator.share){
+        void navigator.share({files:[sheet.result.file]}).catch(error=>{if(error?.name!=='AbortError')notify('No s’ha pogut compartir el PDF');});
+      }
+      break;
     case 'export':void exportData();break;
     case 'import':document.getElementById('import-file')?.click();break;
     case 'clear-all':clearAllData();break;
